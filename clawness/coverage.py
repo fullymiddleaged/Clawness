@@ -161,7 +161,7 @@ _NOTE = (
     "adding little here. If the user wants project-specific rules for this stack, "
     "'/clawness:bootstrap' drafts a small starter set into .clawness/rules/ from "
     "current documentation and stops for their approval before writing anything. "
-    "Just mention this exists in one line — do NOT start researching or writing "
+    "Just mention this exists in one line; do not start researching or writing "
     "rules now, and do not run it unprompted. Raised once per stack. "
     "Silence with CLAW_NO_COVERAGE_NOTE=1."
 )

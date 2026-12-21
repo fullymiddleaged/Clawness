@@ -172,7 +172,8 @@ def rank_lessons(
         return []
 
     # Bound the work a runaway log can cause in the per-prompt hook. ENF-MEM-001
-    # tells Claude to merge entries past 40, but a user's file is theirs — rank the
+    # tells Claude to fold near-duplicates at write time, but sets no size cap (the
+    # log is ranked and budgeted, so length costs nothing per turn) — rank the
     # newest slice rather than letting an unbounded one blow the hook's latency.
     max_entries = _env_int("CLAW_MEMORY_MAX_ENTRIES", DEFAULT_MAX_ENTRIES)
     if max_entries > 0 and len(lessons) > max_entries:

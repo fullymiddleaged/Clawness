@@ -68,7 +68,7 @@ def test_declared_majors_ride_the_labels():
         assert "Next.js 14.2" in out
         assert "React 18.3" in out
         assert "TypeScript 5.4" in out
-        assert "MAJOR VERSIONS" in out
+        assert "major versions shown" in out
 
 
 def test_frameworks_without_a_stack_label_still_get_versioned():
@@ -92,7 +92,7 @@ def test_unreadable_version_is_omitted_not_guessed():
         )
         out = _run(Path(d))
         assert "React" in out
-        assert "MAJOR VERSIONS" not in out
+        assert "major versions shown" not in out
 
 
 def test_silent_when_nothing_detected():

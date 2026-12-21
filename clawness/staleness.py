@@ -213,7 +213,7 @@ _NOTE_HEAD = (
 _NOTE_TAIL = (
     " If you happen to establish a concrete version difference while doing the "
     "user's work, append it to .clawness/memory.md as a one-line lesson — at most "
-    "{backstop} this session, then stop. Do NOT go looking now: no research pass, "
+    "{backstop} this session, then stop. Do not go looking now: no research pass, "
     "no review of the rules, and no writing rule files. If the user wants the rules "
     "themselves brought up to date, that is '/clawness:refresh <domain>', which they "
     "run when it suits them. Raised once per framework version. "

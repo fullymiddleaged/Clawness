@@ -18,7 +18,7 @@ HOOK = REPO / "hooks" / "claude_hook.py"
 
 
 def _run_hook(prompt: str, session_id: str, cwd: str, env_extra: "dict | None" = None,
-              transcript: "str | None" = None):
+              transcript: "str | None" = None, extra: "dict | None" = None):
     import subprocess
     env = dict(os.environ)
     env.pop("CLAW_NO_PLAN_GATE", None)
@@ -27,6 +27,7 @@ def _run_hook(prompt: str, session_id: str, cwd: str, env_extra: "dict | None" =
     payload = {"prompt": prompt, "session_id": session_id, "cwd": cwd}
     if transcript:
         payload["transcript_path"] = transcript
+    payload.update(extra or {})
     return subprocess.run(
         [sys.executable, str(HOOK)],
         input=json.dumps(payload), capture_output=True, text=True, env=env,
@@ -80,7 +81,7 @@ def test_second_prompt_same_session_is_abbreviated():
     assert first.returncode == 0 and second.returncode == 0
     assert "# MANDATORY" in first.stdout
     assert "# MANDATORY" not in second.stdout
-    assert "MANDATORY (in context above, still binding):" in second.stdout
+    assert "MANDATORY (shown in full earlier this session, still in force):" in second.stdout
 
 
 def test_different_sessions_each_get_a_full_first_turn():
@@ -235,17 +236,37 @@ def test_hook_reads_the_window_from_the_transcript_model():
     assert "CLAWNESS CONTEXT" in opt_in.stdout and "compacts at ~167,000" in opt_in.stdout
 
 
-def test_a_native_1m_session_is_warned_before_idle_compaction():
-    """The 1.19.0 regression: a native 1M session was silent until 700k, but
-    Claude Code idle-compacts it past 200k. 180k is 90% of that line."""
+def _ctx_env() -> dict:
+    return {"CLAW_CONTEXT_LIMIT": "0", "CLAUDE_CODE_DISABLE_1M_CONTEXT": "0",
+            "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "", "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "",
+            "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS": "",
+            "CLAUDE_CONFIG_DIR": tempfile.mkdtemp()}
+
+
+def test_a_native_1m_session_is_warned_before_it_compacts_not_at_the_idle_floor():
+    """1.21-1.22 warned native-1M sessions at 150k/180k off the 200k idle floor;
+    since Claude Code 2.1.334 they compact at ~367k while being worked. 232k is
+    a real session that was told it was past the point and wasn't."""
     root = _project()
-    env = {"CLAW_CONTEXT_LIMIT": "0", "CLAUDE_CODE_DISABLE_1M_CONTEXT": "0",
-           "CLAUDE_CONFIG_DIR": tempfile.mkdtemp()}
-    r = _run_hook("implement a feature", str(uuid.uuid4()), str(root), env,
-                  transcript=_transcript(180_000, "claude-opus-5-5"))
+    quiet = _run_hook("implement a feature", str(uuid.uuid4()), str(root), _ctx_env(),
+                      transcript=_transcript(232_000, "claude-opus-5-5"))
+    assert "CLAWNESS CONTEXT" not in quiet.stdout
+    r = _run_hook("implement a feature", str(uuid.uuid4()), str(root), _ctx_env(),
+                  transcript=_transcript(335_000, "claude-opus-5-5"))
     assert "CLAWNESS CONTEXT" in r.stdout
-    assert "compacts at ~200,000" in r.stdout and "break" in r.stdout
-    assert "fresh session" in r.stdout
+    assert "compacts at ~367,000" in r.stdout and "handoff" in r.stdout
+    # Past the idle floor, the break advice rides along.
+    assert "break" in r.stdout
+
+
+def test_the_payload_window_reaches_the_watch():
+    """Claude Code 2.1.345+ may send context_window; a 200k window there beats
+    the model table's 1M for the same id."""
+    root = _project()
+    r = _run_hook("implement a feature", str(uuid.uuid4()), str(root), _ctx_env(),
+                  transcript=_transcript(155_000, "claude-opus-5-5"),
+                  extra={"context_window": {"context_window_size": 200_000}})
+    assert "compacts at ~167,000" in r.stdout
 
 
 def test_a_model_switch_rearms_and_flags_the_lower_line():
@@ -253,12 +274,11 @@ def test_a_model_switch_rearms_and_flags_the_lower_line():
     new model's levels are re-armed and the switch is named."""
     root = _project()
     sid = str(uuid.uuid4())
-    env = {"CLAW_CONTEXT_LIMIT": "0", "CLAUDE_CODE_DISABLE_1M_CONTEXT": "0",
-           "CLAUDE_CONFIG_DIR": tempfile.mkdtemp()}
+    env = _ctx_env()
     first = _run_hook("one", sid, str(root), env,
-                      transcript=_transcript(185_000, "claude-opus-5-5"))
+                      transcript=_transcript(340_000, "claude-opus-5-5"))
     second = _run_hook("two", sid, str(root), env,
-                       transcript=_transcript(185_000, "claude-opus-4-6"))
+                       transcript=_transcript(160_000, "claude-opus-4-6"))
     assert "CLAWNESS CONTEXT" in first.stdout
     assert "CLAWNESS CONTEXT" in second.stdout
     assert "model switch lowered" in second.stdout
@@ -274,7 +294,7 @@ def test_a_compaction_restates_the_mandatory_rules_next_prompt():
     first = _run_hook("one", sid, str(root))
     second = _run_hook("two", sid, str(root))
     assert "# MANDATORY" in first.stdout
-    assert "MANDATORY (in context above, still binding):" in second.stdout
+    assert "MANDATORY (shown in full earlier this session, still in force):" in second.stdout
 
     env = dict(os.environ)
     env["CLAW_NO_STACK_NOTE"] = "1"  # the compaction flag must not depend on it
@@ -286,7 +306,7 @@ def test_a_compaction_restates_the_mandatory_rules_next_prompt():
     third = _run_hook("three", sid, str(root))
     fourth = _run_hook("four", sid, str(root))
     assert "# MANDATORY" in third.stdout
-    assert "MANDATORY (in context above, still binding):" in fourth.stdout
+    assert "MANDATORY (shown in full earlier this session, still in force):" in fourth.stdout
 
 
 def test_an_acknowledgement_injects_no_ranked_rules():

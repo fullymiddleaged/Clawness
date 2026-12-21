@@ -4,6 +4,7 @@ description: >
   Run a performance audit on the project or a specific module. Checks
   for N+1 queries, unnecessary re-renders, memory leaks, bundle size
   issues, and slow algorithms.
+argument-hint: "[path]"
 ---
 
 # Performance Audit

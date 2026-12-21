@@ -4,6 +4,7 @@ description: >
   Run an adversarial code review on staged changes or a specific file.
   Spawns the code-critic agent to find bugs, performance issues, and
   missed edge cases. Use before merging PRs or committing.
+argument-hint: "[file or path]"
 ---
 
 # Adversarial Code Review

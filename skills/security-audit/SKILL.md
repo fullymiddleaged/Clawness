@@ -9,6 +9,7 @@ description: >
   for this whenever the user asks for a security audit, a vulnerability scan, a
   code security review, or hardening — before deployment, after adding auth/
   payment/user-data code, or on a schedule — even if they don't type the command.
+argument-hint: "[path or module]"
 ---
 
 # Security Audit Workflow

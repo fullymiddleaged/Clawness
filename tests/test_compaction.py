@@ -78,13 +78,34 @@ def test_a_manual_compact_is_not_learned():
     assert _learned(cfg, "claude-opus-4-6") is None
 
 
-def test_the_lowest_recent_sample_wins_and_old_ones_age_out():
+def _learned_from(samples: list) -> "int | None":
     entries = []
-    for i, pre in enumerate([150_000] + [168_000] * C.MAX_SAMPLES):
+    for i, pre in enumerate(samples):
         entries += [_assistant("m", i * 10), _boundary(i * 10 + 1, pre)]
     cfg = _config(entries)
     C.scan_history(cfg)
-    assert _learned(cfg, "m") == 168_000   # the 150k sample was pushed out
+    return _learned(cfg, "m")
+
+
+def test_one_outlier_cannot_move_the_learned_point():
+    # A one-off session with a small auto-compact window, either side of it.
+    assert _learned_from([368_000, 167_000, 368_000]) == 368_000
+
+
+def test_the_learned_point_follows_a_raise_after_two_compactions():
+    """A user who ran /autocompact 1M compacts at ~967k from then on. A minimum
+    would keep the old 368k for five more compactions, warning at ~275k on a
+    session that runs to 967k — the early nag this release exists to remove."""
+    assert _learned_from([368_000, 368_000, 967_000]) == 368_000
+    assert _learned_from([368_000, 967_000, 967_000]) == 967_000
+
+
+def test_the_learned_point_follows_a_drop_after_two_compactions():
+    assert _learned_from([967_000, 367_000, 367_000]) == 367_000
+
+
+def test_two_samples_take_the_lower():
+    assert _learned_from([368_170, 367_775]) == 367_775
 
 
 def test_a_sidechain_reply_is_not_mistaken_for_the_session_model():

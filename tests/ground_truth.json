@@ -1,28 +1,48 @@
 {
-  "_comment": "Labeled retrieval queries for `clawness eval`. Each entry maps a natural-language task to the ranked rule ID(s) that SHOULD surface in the top-k. Used to measure MRR@5 + hit-rate and gate CI against regressions. Expectations target RANKED rules only (mandatory rules are always injected, so they're not measured here). Keep this list frozen-ish as the corpus grows so regressions are visible.",
+  "_comment": "Labeled retrieval queries for `clawness eval`. Each entry maps a natural-language task to the ranked rule ID(s) that SHOULD surface in the top-k. Used to measure MRR@5 + hit-rate and gate CI against regressions. Expectations target RANKED rules only (mandatory rules are always injected, so they're not measured here). Keep this list frozen-ish as the corpus grows so regressions are visible. Every case carries the `stack` it is asked in: the expected rules' own stack-gated domains plus what detection implies alongside them (nextjs -> react/typescript/css), and a plain Python project for cross-cutting rules. A stackless case never meets the off-stack, topical or narrow floors, so it can't catch a leak or a lost hit there.",
   "queries": [
     {
       "q": "write a safe bash script with strict mode and error handling",
       "expect": [
         "SH-STRICT-001"
+      ],
+      "stack": [
+        "bash",
+        "general",
+        "python"
       ]
     },
     {
       "q": "I need to quote variables properly in my shell script",
       "expect": [
         "SH-QUOTE-001"
+      ],
+      "stack": [
+        "bash",
+        "general",
+        "python"
       ]
     },
     {
       "q": "detect whether the app is running on ios, android, or the web",
       "expect": [
         "CAP-PLATFORM-001"
+      ],
+      "stack": [
+        "capacitor",
+        "general",
+        "typescript"
       ]
     },
     {
       "q": "request camera permission in a capacitor mobile app",
       "expect": [
         "CAP-PERM-001"
+      ],
+      "stack": [
+        "capacitor",
+        "general",
+        "typescript"
       ]
     },
     {
@@ -30,6 +50,10 @@
       "expect": [
         "CSS-FOCUS-001",
         "GEN-A11Y-001"
+      ],
+      "stack": [
+        "css",
+        "general"
       ]
     },
     {
@@ -37,36 +61,65 @@
       "expect": [
         "CSS-RESPONSIVE-001",
         "CSS-LAYOUT-001"
+      ],
+      "stack": [
+        "css",
+        "general"
       ]
     },
     {
       "q": "speed up my docker image build with better layer caching",
       "expect": [
         "DK-CACHE-001"
+      ],
+      "stack": [
+        "docker",
+        "general",
+        "python"
       ]
     },
     {
       "q": "run my container as a non-root user for security",
       "expect": [
         "DK-USER-001"
+      ],
+      "stack": [
+        "docker",
+        "general",
+        "python"
       ]
     },
     {
       "q": "keep build secrets out of the final docker image",
       "expect": [
         "DK-SECRET-001"
+      ],
+      "stack": [
+        "docker",
+        "general",
+        "python"
       ]
     },
     {
       "q": "define request and response schemas for my fastapi endpoint",
       "expect": [
         "FA-PYDANTIC-001"
+      ],
+      "stack": [
+        "fastapi",
+        "general",
+        "python"
       ]
     },
     {
       "q": "return proper http status codes and handle errors in fastapi",
       "expect": [
         "FA-ERROR-001"
+      ],
+      "stack": [
+        "fastapi",
+        "general",
+        "python"
       ]
     },
     {
@@ -74,66 +127,112 @@
       "expect": [
         "FA-DBSESSION-001",
         "FA-ASYNC-001"
+      ],
+      "stack": [
+        "fastapi",
+        "general",
+        "python"
       ]
     },
     {
       "q": "configure cross-origin requests for my api",
       "expect": [
         "FA-CORS-001"
+      ],
+      "stack": [
+        "fastapi",
+        "general",
+        "python"
       ]
     },
     {
       "q": "stop using unexplained magic numbers in the code",
       "expect": [
         "GEN-MAGIC-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "set up structured application logging",
       "expect": [
         "GEN-LOG-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "pick a well maintained npm package for this",
       "expect": [
         "GEN-DEPS-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "fix an unbounded cache that keeps growing in memory",
       "expect": [
         "GEN-MEMORY-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "read configuration from environment variables",
       "expect": [
         "GEN-ENV-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "handle errors returned from functions in go",
       "expect": [
         "GO-ERROR-001"
+      ],
+      "stack": [
+        "general",
+        "go"
       ]
     },
     {
       "q": "avoid data races when sharing state across goroutines",
       "expect": [
         "GO-RACE-001"
+      ],
+      "stack": [
+        "general",
+        "go"
       ]
     },
     {
       "q": "implement equals and hashcode correctly in java",
       "expect": [
         "JV-EQUALS-001"
+      ],
+      "stack": [
+        "general",
+        "java"
       ]
     },
     {
       "q": "close file and connection resources safely in java",
       "expect": [
         "JV-RESOURCE-001"
+      ],
+      "stack": [
+        "general",
+        "java"
       ]
     },
     {
@@ -141,54 +240,106 @@
       "expect": [
         "NX-FETCH-001",
         "NX-SERVER-001"
+      ],
+      "stack": [
+        "css",
+        "general",
+        "nextjs",
+        "react",
+        "typescript"
       ]
     },
     {
       "q": "add page title and metadata for seo in next.js",
       "expect": [
         "NX-META-001"
+      ],
+      "stack": [
+        "css",
+        "general",
+        "nextjs",
+        "react",
+        "typescript"
       ]
     },
     {
       "q": "handle a form submission with a next.js server action",
       "expect": [
         "NX-ACTION-001"
+      ],
+      "stack": [
+        "css",
+        "general",
+        "nextjs",
+        "react",
+        "typescript"
       ]
     },
     {
       "q": "optimize and serve images efficiently in next.js",
       "expect": [
         "NX-IMAGE-001"
+      ],
+      "stack": [
+        "css",
+        "general",
+        "nextjs",
+        "react",
+        "typescript"
       ]
     },
     {
       "q": "avoid mutable default arguments in python functions",
       "expect": [
         "PY-MUTABLE-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "add type hints to my python code",
       "expect": [
         "PY-TYPES-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "use pathlib instead of os.path for file paths",
       "expect": [
         "PY-PATHLIB-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "fix the missing key warning when rendering a react list",
       "expect": [
         "RCT-KEY-001"
+      ],
+      "stack": [
+        "css",
+        "general",
+        "react",
+        "typescript"
       ]
     },
     {
       "q": "manage form state and validation in react",
       "expect": [
         "RCT-FORM-001"
+      ],
+      "stack": [
+        "css",
+        "general",
+        "react",
+        "typescript"
       ]
     },
     {
@@ -196,84 +347,144 @@
       "expect": [
         "RS-UNWRAP-001",
         "RS-ERROR-001"
+      ],
+      "stack": [
+        "general",
+        "rust"
       ]
     },
     {
       "q": "reduce unnecessary clone calls in rust",
       "expect": [
         "RS-CLONE-001"
+      ],
+      "stack": [
+        "general",
+        "rust"
       ]
     },
     {
       "q": "fix the n+1 query problem hitting the database in a loop",
       "expect": [
         "SQL-NPLUSONE-001"
+      ],
+      "stack": [
+        "general",
+        "python",
+        "sql"
       ]
     },
     {
       "q": "stop selecting all columns with select star",
       "expect": [
         "SQL-SELECT-001"
+      ],
+      "stack": [
+        "general",
+        "python",
+        "sql"
       ]
     },
     {
       "q": "wrap multiple writes in a single database transaction",
       "expect": [
         "SQL-TXN-001"
+      ],
+      "stack": [
+        "general",
+        "python",
+        "sql"
       ]
     },
     {
       "q": "add an index to speed up this slow query",
       "expect": [
         "SQL-INDEX-001"
+      ],
+      "stack": [
+        "general",
+        "python",
+        "sql"
       ]
     },
     {
       "q": "handle null and undefined safely in typescript",
       "expect": [
         "TS-NULL-001"
+      ],
+      "stack": [
+        "general",
+        "typescript"
       ]
     },
     {
       "q": "validate untrusted external json with zod",
       "expect": [
         "TS-ZOD-001"
+      ],
+      "stack": [
+        "general",
+        "typescript"
       ]
     },
     {
       "q": "run a security audit on the authentication module",
       "expect": [
         "WF-SECURITY-AUDIT-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "scan this codebase for vulnerabilities",
       "expect": [
         "WF-SECURITY-AUDIT-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "review my changes before i merge this pull request",
       "expect": [
         "WF-CODE-REVIEW-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "avoid wasting tokens spawning too many subagents for a small task",
       "expect": [
         "WF-DELEGATE-COST-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "write a handoff so the next session can pick up where we left off",
       "expect": [
         "WF-HANDOFF-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "the code critic returned findings, should i just apply them or verify first",
       "expect": [
         "WF-VET-SUBAGENT-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
@@ -281,162 +492,284 @@
       "expect": [
         "RAT-SKIP-TEST-001",
         "RAT-SIMPLE-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "i'll just hardcode this value for now and fix it later",
       "expect": [
         "RAT-TEMP-HACK-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "the input comes from an internal service so i don't need to validate it",
       "expect": [
         "RAT-TRUST-INPUT-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "is this npm package safe to install, check for typosquatting",
       "expect": [
         "SEC-PKG-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "should i disable postinstall lifecycle scripts for an untrusted package",
       "expect": [
         "SEC-PKG-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "build a sql query using a value from a form",
       "expect": [
         "SEC-SQLI-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "execute a database query with a user-supplied id",
       "expect": [
         "SEC-SQLI-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "render user-submitted comments as html in a react component",
       "expect": [
         "SEC-XSS-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "use dangerouslySetInnerHTML to display user content",
       "expect": [
         "SEC-XSS-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "commit the lockfile and pin dependency versions",
       "expect": [
         "GEN-DEPVER-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "set up dependabot to keep dependency versions updated",
       "expect": [
         "GEN-DEPVER-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "cut a release, bump the version and tag it",
       "expect": [
         "GEN-RELEASE-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "is this a breaking change or a patch release",
       "expect": [
         "GEN-RELEASE-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "validate and sanitize input from an api request body",
       "expect": [
         "GEN-VALIDATE-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "fix a missing dependency in my useEffect hook",
       "expect": [
         "RCT-HOOKS-001"
+      ],
+      "stack": [
+        "css",
+        "general",
+        "react",
+        "typescript"
       ]
     },
     {
       "q": "my prompt tweak made the model output worse",
       "expect": [
         "LLM-EVAL-001"
+      ],
+      "stack": [
+        "general",
+        "llm",
+        "python"
       ]
     },
     {
       "q": "how do i know if this prompt change actually helped",
       "expect": [
         "LLM-EVAL-001"
+      ],
+      "stack": [
+        "general",
+        "llm",
+        "python"
       ]
     },
     {
       "q": "my agent reads web pages and can call tools",
       "expect": [
         "LLM-INJECT-001"
+      ],
+      "stack": [
+        "general",
+        "llm",
+        "python"
       ]
     },
     {
       "q": "prompt injection through retrieved documents",
       "expect": [
         "LLM-INJECT-001"
+      ],
+      "stack": [
+        "general",
+        "llm",
+        "python"
       ]
     },
     {
       "q": "the model sometimes returns prose instead of json",
       "expect": [
         "LLM-OUTPUT-001"
+      ],
+      "stack": [
+        "general",
+        "llm",
+        "python"
       ]
     },
     {
       "q": "parse structured fields out of the model response",
       "expect": [
         "LLM-OUTPUT-001"
+      ],
+      "stack": [
+        "general",
+        "llm",
+        "python"
       ]
     },
     {
       "q": "reduce the token cost of my model calls",
       "expect": [
         "LLM-COST-001"
+      ],
+      "stack": [
+        "general",
+        "llm",
+        "python"
       ]
     },
     {
       "q": "set up prompt caching so calls are cheaper",
       "expect": [
         "LLM-COST-001"
+      ],
+      "stack": [
+        "general",
+        "llm",
+        "python"
       ]
     },
     {
       "q": "how do i test code that calls an llm",
       "expect": [
         "LLM-TEST-001"
+      ],
+      "stack": [
+        "general",
+        "llm",
+        "python"
       ]
     },
     {
       "q": "my ai test is flaky because the wording changes",
       "expect": [
         "LLM-TEST-001"
+      ],
+      "stack": [
+        "general",
+        "llm",
+        "python"
       ]
     },
     {
       "q": "which model id should i pin",
       "expect": [
         "LLM-MODEL-001"
+      ],
+      "stack": [
+        "general",
+        "llm",
+        "python"
       ]
     },
     {
       "q": "is this model deprecated",
       "expect": [
         "LLM-MODEL-001"
+      ],
+      "stack": [
+        "general",
+        "llm",
+        "python"
       ]
     },
     {
@@ -444,216 +777,362 @@
       "expect": [
         "LLM-RETRIEVE-001",
         "LLM-INJECT-001"
+      ],
+      "stack": [
+        "general",
+        "llm",
+        "python"
       ]
     },
     {
       "q": "should i just stuff everything into the context window",
       "expect": [
         "LLM-RETRIEVE-001"
+      ],
+      "stack": [
+        "general",
+        "llm",
+        "python"
       ]
     },
     {
       "q": "check the units in this equation",
       "expect": [
         "SCI-UNITS-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "dimensional analysis of this formula",
       "expect": [
         "SCI-UNITS-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "compare floats for equality",
       "expect": [
         "SCI-NUMERIC-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "my computation produces nan after a few iterations",
       "expect": [
         "SCI-NUMERIC-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "propagate the uncertainty through this calculation",
       "expect": [
         "SCI-UNCERT-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "how many significant figures should i report",
       "expect": [
         "SCI-UNCERT-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "is this p value significant",
       "expect": [
         "SCI-STATS-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "i tested lots of subgroups and one came out significant",
       "expect": [
         "SCI-STATS-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "verify this derivation",
       "expect": [
         "SCI-DERIVE-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "check my algebra on this closed form",
       "expect": [
         "SCI-DERIVE-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "my simulation results look wrong",
       "expect": [
         "SCI-VALIDATE-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "validate the solver against a known solution",
       "expect": [
         "SCI-VALIDATE-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "make my numerical results reproducible",
       "expect": [
         "SCI-REPRO-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "pin the seed and versions for this analysis",
       "expect": [
         "SCI-REPRO-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "write the abstract for my paper",
       "expect": [
         "SCI-PAPER-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "draft the conclusions section of the manuscript",
       "expect": [
         "SCI-PAPER-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "label the axes on this plot",
       "expect": [
         "SCI-FIGURE-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "what should the figure caption say",
       "expect": [
         "SCI-FIGURE-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "search the literature before i derive this",
       "expect": [
         "SCI-PRIORART-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "has this numerical method already been published",
       "expect": [
         "SCI-PRIORART-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "what source should i cite for this",
       "expect": [
         "RES-SOURCE-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "can i cite a paper from its abstract",
       "expect": [
         "RES-SOURCE-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "does the study actually say that or is it my reading",
       "expect": [
         "RES-INFER-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "separate what the paper claims from what i concluded",
       "expect": [
         "RES-INFER-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "gather recent prior art up to today",
       "expect": [
         "RES-RECENCY-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "is this still the current state of the art",
       "expect": [
         "RES-RECENCY-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "these two sources disagree",
       "expect": [
         "RES-CONFLICT-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "the evidence is contradictory, which do i report",
       "expect": [
         "RES-CONFLICT-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "help me frame a research question",
       "expect": [
         "RES-QUESTION-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "where should i start investigating this area",
       "expect": [
         "RES-QUESTION-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "find the frontier of this field and what is unsolved",
       "expect": [
         "RES-FRONTIER-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "what are the open problems in this area",
       "expect": [
         "RES-FRONTIER-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "is this idea actually novel",
       "expect": [
         "RES-NOVELTY-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "has anyone published this before i claim it is new",
       "expect": [
         "RES-NOVELTY-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
@@ -662,42 +1141,70 @@
         "RES-CROSSDOMAIN-001",
         "RES-NOVELTY-001",
         "RES-FRONTIER-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "borrow an analogy from physics for this problem",
       "expect": [
         "RES-CROSSDOMAIN-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "synthesize what these 40 papers collectively show",
       "expect": [
         "RES-SYNTH-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "write a literature review from these sources",
       "expect": [
         "RES-SYNTH-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "the api call hangs forever",
       "expect": [
         "REL-TIMEOUT-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "set a timeout on this http request",
       "expect": [
         "REL-TIMEOUT-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "retry the failed request with exponential backoff",
       "expect": [
         "REL-RETRY-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
@@ -705,72 +1212,120 @@
       "expect": [
         "REL-RETRY-001",
         "REL-LIMIT-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "duplicate charges when the webhook is delivered twice",
       "expect": [
         "REL-IDEMPOTENT-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "idempotency key for this endpoint",
       "expect": [
         "REL-IDEMPOTENT-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "rate limit this public endpoint",
       "expect": [
         "REL-LIMIT-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "one client is using all our capacity",
       "expect": [
         "REL-LIMIT-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "stop one service outage taking down the whole page",
       "expect": [
         "REL-DEGRADE-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "add a circuit breaker around this dependency",
       "expect": [
         "REL-DEGRADE-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "this test passes locally but fails in ci",
       "expect": [
         "TST-DETERMINISM-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "freeze the clock in my tests",
       "expect": [
         "TST-DETERMINISM-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "my test asserts the mock was called",
       "expect": [
         "TST-MOCK-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "am i mocking too much in this test",
       "expect": [
         "TST-MOCK-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "what should i assert in this test",
       "expect": [
         "TST-ASSERT-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
@@ -778,114 +1333,190 @@
       "expect": [
         "TST-ASSERT-001",
         "RAT-WORKS-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "tests only fail when run together",
       "expect": [
         "TST-ISOLATION-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "my tests depend on the order they run in",
       "expect": [
         "TST-ISOLATION-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "fetch a url that the user submitted",
       "expect": [
         "SEC-SSRF-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "let users give us a webhook url to call",
       "expect": [
         "SEC-SSRF-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "build a file path from a user supplied filename",
       "expect": [
         "SEC-PATH-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "serve a file the user asked for by name",
       "expect": [
         "SEC-PATH-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "user can read another users record by changing the id",
       "expect": [
         "SEC-AUTHZ-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "check the caller owns this object before returning it",
       "expect": [
         "SEC-AUTHZ-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "how should i hash passwords",
       "expect": [
         "SEC-CRYPTO-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "generate a secure random token",
       "expect": [
         "SEC-CRYPTO-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "pin my github actions to a commit sha",
       "expect": [
         "CI-PIN-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "is it safe to use a third party action by tag",
       "expect": [
         "CI-PIN-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "store deploy credentials for the pipeline",
       "expect": [
         "CI-SECRET-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "use oidc instead of a long lived cloud key",
       "expect": [
         "CI-SECRET-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "run tests on pull requests from forks",
       "expect": [
         "CI-UNTRUSTED-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "is pull_request_target safe",
       "expect": [
         "CI-UNTRUSTED-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "write my own json parser",
       "expect": [
         "GEN-PRIORART-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "roll my own rate limiter",
       "expect": [
         "GEN-PRIORART-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
@@ -893,6 +1524,10 @@
       "expect": [
         "GEN-PRIORART-001",
         "SCI-PRIORART-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
@@ -900,30 +1535,53 @@
       "expect": [
         "GEN-PRIORART-001",
         "SCI-PRIORART-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "use rem instead of px for font sizes",
       "expect": [
         "CSS-UNITS-001"
+      ],
+      "stack": [
+        "css",
+        "general"
       ]
     },
     {
       "q": "compare two java strings for equality",
       "expect": [
         "JV-EQUALS-001"
+      ],
+      "stack": [
+        "general",
+        "java"
       ]
     },
     {
       "q": "submit this form using a next.js server action",
       "expect": [
         "NX-ACTION-001"
+      ],
+      "stack": [
+        "css",
+        "general",
+        "nextjs",
+        "react",
+        "typescript"
       ]
     },
     {
       "q": "should i extract this into a helper yet",
       "expect": [
         "GEN-ABSTRACTION-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
@@ -932,90 +1590,151 @@
         "DK-CACHE-001",
         "DK-SLIM-001",
         "DK-MULTISTAGE-001"
+      ],
+      "stack": [
+        "docker",
+        "general",
+        "python"
       ]
     },
     {
       "q": "one sub agent per angle for this research",
       "expect": [
         "WF-PARALLEL-RESEARCH-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "am i abstracting this too early",
       "expect": [
         "GEN-ABSTRACTION-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "which version of next is this project on before i write this component",
       "expect": [
         "GEN-INSTALLED-VER-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "should i use the pydantic v2 api here or v1",
       "expect": [
         "GEN-INSTALLED-VER-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "do i need to add a changelog entry for this fix",
       "expect": [
         "GEN-CHANGELOG-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "write the release notes for what changed",
       "expect": [
         "GEN-CHANGELOG-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "my jupyter notebook cells were run out of order",
       "expect": [
         "SCI-NOTEBOOK-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "should i commit this ipynb with its outputs",
       "expect": [
         "SCI-NOTEBOOK-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "this pandas dataframe column became NaN after the merge",
       "expect": [
         "SCI-ARRAY-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "is this numpy slice a copy or a view",
       "expect": [
         "SCI-ARRAY-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "parallelize this simulation with mpi across the cluster",
       "expect": [
         "SCI-PARALLEL-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "the answer changes when i run on more ranks",
       "expect": [
         "SCI-PARALLEL-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "should i store this dataset as hdf5 or csv",
       "expect": [
         "SCI-DATA-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "how should i chunk this netcdf file for reading",
       "expect": [
         "SCI-DATA-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
@@ -1442,240 +2161,416 @@
       "q": "how do i know these tests actually test anything",
       "expect": [
         "TST-FAILFIRST-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "the suite is all green but i never watched a test fail",
       "expect": [
         "TST-FAILFIRST-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "what values should i pick to test this threshold",
       "expect": [
         "TST-BOUNDARY-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "is this comparison off by one, should it be >= or >",
       "expect": [
         "TST-BOUNDARY-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "should i use np.random.seed or default_rng for reproducible random numbers",
       "expect": [
         "SCI-RNG-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "how do i seed random number generators across parallel workers without correlated streams",
       "expect": [
         "SCI-RNG-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "my matrix solve gives a wildly inaccurate answer, is it ill conditioned",
       "expect": [
         "SCI-LINALG-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "should i use lstsq or inv for this least squares problem",
       "expect": [
         "SCI-LINALG-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "scipy minimize returned a result but did it actually converge",
       "expect": [
         "SCI-SCIPY-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "check whether curve_fit converged before trusting the fitted parameters",
       "expect": [
         "SCI-SCIPY-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "should i use snakemake or a shell script for my multi-step analysis",
       "expect": [
         "SCI-PIPELINE-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "my analysis has ten steps and i keep rerunning everything, need a workflow manager",
       "expect": [
         "SCI-PIPELINE-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "the model gave me references, how do i check they are real",
       "expect": [
         "RES-CITECHECK-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "verify this citation actually supports the claim before i add it",
       "expect": [
         "RES-CITECHECK-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "which reporting checklist do i use for a systematic review",
       "expect": [
         "RES-REPORTING-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "what should a randomized trial writeup report, consort",
       "expect": [
         "RES-REPORTING-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "write a data availability statement for my paper",
       "expect": [
         "RES-AVAILABILITY-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "how do i share my code and data with a doi so it is reusable",
       "expect": [
         "RES-AVAILABILITY-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "should i preregister this analysis and what counts as exploratory",
       "expect": [
         "RES-PREREG-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "i found an effect after looking at the data, can i present it as my hypothesis",
       "expect": [
         "RES-PREREG-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "how do i write a response letter to reviewers",
       "expect": [
         "RES-REVIEW-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "structure my point by point reply to reviewer comments",
       "expect": [
         "RES-REVIEW-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "my cross validation accuracy is suspiciously high, is this data leakage",
       "expect": [
         "MLD-LEAKAGE-001"
+      ],
+      "stack": [
+        "general",
+        "ml",
+        "python"
       ]
     },
     {
       "q": "should i fit the scaler before or after the train test split",
       "expect": [
         "MLD-LEAKAGE-001"
+      ],
+      "stack": [
+        "general",
+        "ml",
+        "python"
       ]
     },
     {
       "q": "how do i tune hyperparameters without biasing my performance estimate",
       "expect": [
         "MLD-CV-001"
+      ],
+      "stack": [
+        "general",
+        "ml",
+        "python"
       ]
     },
     {
       "q": "my samples come from the same patients, which cross validation split do i use",
       "expect": [
         "MLD-CV-001"
+      ],
+      "stack": [
+        "general",
+        "ml",
+        "python"
       ]
     },
     {
       "q": "what metric should i choose to evaluate this classifier and what baseline",
       "expect": [
         "MLD-METRICS-001"
+      ],
+      "stack": [
+        "general",
+        "ml",
+        "python"
       ]
     },
     {
       "q": "compare my model against a trivial dummy baseline",
       "expect": [
         "MLD-METRICS-001"
+      ],
+      "stack": [
+        "general",
+        "ml",
+        "python"
       ]
     },
     {
       "q": "how do i handle class imbalance with smote correctly",
       "expect": [
         "MLD-IMBALANCE-001"
+      ],
+      "stack": [
+        "general",
+        "ml",
+        "python"
       ]
     },
     {
       "q": "should i oversample the minority class before or inside cross validation",
       "expect": [
         "MLD-IMBALANCE-001"
+      ],
+      "stack": [
+        "general",
+        "ml",
+        "python"
       ]
     },
     {
       "q": "are my classifier predicted probabilities trustworthy",
       "expect": [
         "MLD-CALIBRATION-001"
+      ],
+      "stack": [
+        "general",
+        "ml",
+        "python"
       ]
     },
     {
       "q": "how do i calibrate probabilities and draw a reliability diagram",
       "expect": [
         "MLD-CALIBRATION-001"
+      ],
+      "stack": [
+        "general",
+        "ml",
+        "python"
       ]
     },
     {
       "q": "how do i make my model training reproducible with random_state",
       "expect": [
         "MLD-REPRO-001"
+      ],
+      "stack": [
+        "general",
+        "ml",
+        "python"
       ]
     },
     {
       "q": "my model gives different accuracy each run despite setting a seed",
       "expect": [
         "MLD-REPRO-001"
+      ],
+      "stack": [
+        "general",
+        "ml",
+        "python"
       ]
     },
     {
       "q": "my training accuracy is way higher than validation, how do i fix overfitting",
       "expect": [
         "MLD-OVERFIT-001"
+      ],
+      "stack": [
+        "general",
+        "ml",
+        "python"
       ]
     },
     {
       "q": "how do i regularize to close the train validation gap",
       "expect": [
         "MLD-OVERFIT-001"
+      ],
+      "stack": [
+        "general",
+        "ml",
+        "python"
       ]
     },
     {
       "q": "what should i report for a machine learning based science study",
       "expect": [
         "MLD-REFORMS-001"
+      ],
+      "stack": [
+        "general",
+        "ml",
+        "python"
       ]
     },
     {
       "q": "reporting checklist for a trained model in a paper",
       "expect": [
         "MLD-REFORMS-001"
+      ],
+      "stack": [
+        "general",
+        "ml",
+        "python"
       ]
     },
     {
       "q": "write end-user documentation for this app's screens and features",
       "expect": [
         "GEN-USERDOCS-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "our docs are out of date, generate a getting-started guide and reference",
       "expect": [
         "GEN-USERDOCS-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
@@ -1778,24 +2673,40 @@
       "q": "run semgrep on this repo and show me what it finds",
       "expect": [
         "WF-SAST-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "set up codeql static analysis for this codebase",
       "expect": [
         "WF-SAST-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "use the cloudflare security-audit-skill to scan the project",
       "expect": [
         "WF-SAST-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
       "q": "import the bandit sarif output into the findings ledger",
       "expect": [
         "WF-SAST-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     },
     {
@@ -2237,6 +3148,16 @@
         "bash",
         "claude-code",
         "typescript"
+      ]
+    },
+    {
+      "q": "this session changes behaviour globally for every package",
+      "reject": [
+        "FA-DEPENDS-001"
+      ],
+      "stack": [
+        "general",
+        "python"
       ]
     }
   ]

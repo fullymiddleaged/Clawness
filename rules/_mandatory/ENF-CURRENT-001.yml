@@ -5,10 +5,10 @@ tags: [current, modern, up-to-date, deprecated, legacy, best-practice]
 triggers: [install, create, init, scaffold, setup, boilerplate, starter, template]
 when: Writing any new code, choosing libraries, or suggesting patterns.
 rule: >
-  Always use current best practices as of {{CURRENT_DATE}} (the present month
-  and year). Never suggest deprecated APIs, abandoned libraries, or legacy patterns.
-  If unsure whether something is current, check — do not guess. Prefer
-  the official documentation's recommended approach over blog posts or
-  Stack Overflow answers that may be outdated.
+  Write for the present ({{CURRENT_DATE}}): current APIs, maintained libraries
+  and the versions the project actually uses, never deprecated or legacy patterns. When
+  a choice hinges on something that may have moved since your training — a new
+  dependency, a framework major, a fast-moving API — check the official documentation
+  rather than memory. Settled fundamentals need no lookup.
 violation: "Using Pages Router for a new Next.js project, or class components in React"
 correct: "Using App Router with Server Components, or functional components with hooks"

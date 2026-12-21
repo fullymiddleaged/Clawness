@@ -161,8 +161,10 @@ def test_plain_model_falls_back_to_the_small_window():
 def test_observed_usage_corrects_an_understated_window():
     cfg = Path(tempfile.mkdtemp())  # no settings file at all
     with _Env(CLAUDE_CONFIG_DIR=str(cfg), CLAW_CONTEXT_LIMIT=None):
-        # A session sitting at 300k is self-evidently not a 200k session.
-        assert infer_limit(300_000) == 1_000_000
+        # A session sitting at 300k is self-evidently not a 200k session; the
+        # next window size up is 400k, and past that 1M.
+        assert infer_limit(300_000) == 400_000
+        assert infer_limit(450_000) == 1_000_000
 
 
 def test_native_1m_models_are_recognised_at_the_version_boundary():
@@ -191,9 +193,9 @@ def test_disable_1m_env_turns_native_detection_off():
 
 def test_transcript_model_prevents_the_200k_false_alarm():
     # The live case that motivated this: an Opus 5.5 session at ~152k was told
-    # it was 76% full of an assumed 200k window. Since 1.21 the alert is keyed
-    # to the compaction line (200k idle floor on a 1M model), so 140k — 70% of
-    # that — is the quiet point that still separates the two windows.
+    # it was 76% full of an assumed 200k window. The alert is keyed to the
+    # compaction line (367k on a native-1M model), so 140k stays quiet while
+    # the same size warns on a 200k model.
     cfg = Path(tempfile.mkdtemp())
     with _Env(CLAUDE_CONFIG_DIR=str(cfg), CLAW_CONTEXT_LIMIT=None,
               CLAUDE_CODE_DISABLE_1M_CONTEXT=None):
@@ -216,8 +218,8 @@ def test_declared_window_applies_to_a_non_claude_model():
                  "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "400000"}):
         assert declared_window("z-ai/glm-5.3") == 400_000
         assert infer_limit(150_000, model="z-ai/glm-5.3") == 400_000
-        # 400k window: the line is the 200k idle floor, and 140k is 70% of it.
-        # Under the 200k guess the line would be 167k, and 140k would warn.
+        # 400k window: the line is 367k. Under the 200k guess it would be
+        # 167k, and 140k would warn.
         assert assess(140_000, 139_000, model="z-ai/glm-5.3") is None
         # No usage record read yet: still honoured.
         assert declared_window(None) == 400_000
@@ -326,10 +328,12 @@ def test_malformed_threshold_env_falls_back_to_the_default():
 
 # --- rendering ------------------------------------------------------------
 
-def test_urgent_text_recommends_a_fresh_session_and_offers_a_handoff():
+def test_urgent_text_offers_a_handoff_without_running_the_session_down():
     out = render_alert(Alert("urgent", Usage(175_000, 200_000), 5_000, 5))
     assert "88%" in out and "175,000" in out
-    assert "fresh session" in out
+    assert "summarises earlier detail away" in out and "handoff.md" in out
+    # Not "a fresh session will work better": quality holds; compaction is the cost.
+    assert "work better" not in out and "carry on here" in out
     assert ".clawness/memory.md" in out
     assert out.startswith("--- CLAWNESS CONTEXT ---")
     assert out.rstrip().endswith("--- END CLAWNESS CONTEXT ---")
@@ -460,11 +464,25 @@ def _learn(model: str, pre: int) -> None:
 def test_default_lines_for_each_window():
     with _line_env():
         assert compaction_line(50_000, window=200_000) == (167_000, "limit")
-        # A 1M window compacts at ~967k, but idle compaction caps it at 200k.
-        assert compaction_line(50_000, window=1_000_000) == (200_000, "idle")
-        assert compaction_line(50_000, model="claude-opus-5-5") == (200_000, "idle")
+        # A native-1M model runs Claude Code's `auto` 400K window (2.1.334):
+        # "On `auto` at 400K, compaction runs at about 367K tokens".
+        assert compaction_line(50_000, model="claude-opus-5-5") == (367_000, "limit")
+        assert compaction_line(50_000, model="claude-mythos-5-2") == (367_000, "limit")
+        # A 1M window on an id with no `auto` default compacts near the window.
+        assert compaction_line(50_000, window=1_000_000) == (967_000, "limit")
         # A bigger future window needs no table entry.
-        assert compaction_line(50_000, window=2_000_000) == (200_000, "idle")
+        assert compaction_line(50_000, window=2_000_000) == (1_967_000, "limit")
+
+
+def test_an_active_400k_session_is_not_nagged_at_the_idle_floor():
+    """1.21-1.22 treated the 200K idle floor as the line and warned these
+    sessions at 150k/180k; they actually compact at ~367k while being worked.
+    232k is a real session that was told it was past the point and wasn't."""
+    with _line_env():
+        for tokens in (150_000, 180_000, 200_000, 232_454, 270_000):
+            assert assess(tokens, tokens - 1_000, model="claude-opus-5-5") is None
+        assert assess(275_250, 274_000, model="claude-opus-5-5").level == "warn"
+        assert assess(330_300, 329_000, model="claude-opus-5-5").level == "urgent"
 
 
 def test_default_thresholds_land_before_compaction():
@@ -472,9 +490,6 @@ def test_default_thresholds_land_before_compaction():
         assert assess(124_000, 123_000, model="claude-haiku-4-5") is None
         assert assess(125_250, 124_000, model="claude-haiku-4-5").level == "warn"
         assert assess(150_300, 149_000, model="claude-haiku-4-5").level == "urgent"
-        assert assess(149_000, 148_000, model="claude-opus-5-5") is None
-        assert assess(150_000, 149_000, model="claude-opus-5-5").level == "warn"
-        assert assess(180_000, 179_000, model="claude-opus-5-5").level == "urgent"
 
 
 def test_a_learned_point_lowers_the_line():
@@ -483,21 +498,31 @@ def test_a_learned_point_lowers_the_line():
         assert compaction_line(50_000, model="claude-haiku-4-5") == (150_000, "limit")
 
 
-def test_a_learned_point_far_below_the_window_is_ignored():
-    """Learned under CLAUDE_CODE_DISABLE_1M_CONTEXT, then the var was removed:
-    a 1M model must not stay stuck at 167k forever."""
+def test_a_learned_point_raises_the_line():
+    """Someone running `--autocompact 1M` (a flag, invisible from here) compacts
+    at ~967k: what their sessions actually do beats the documented default."""
     with _line_env():
-        _learn("claude-opus-5-5", 167_000)
-        # 167k is under half the 967k hard point: ignored; idle floor governs.
-        assert compaction_line(50_000, model="claude-opus-5-5") == (200_000, "idle")
+        _learn("claude-opus-5-5", 968_000)
+        assert compaction_line(50_000, model="claude-opus-5-5") == (968_000, "limit")
+        assert assess(500_000, 499_000, model="claude-opus-5-5") is None
+    with _line_env():
+        _learn("z-ai/glm-5.3", 368_000)   # a 200k guess, proved wrong by history
+        assert compaction_line(50_000, model="z-ai/glm-5.3") == (368_000, "limit")
+
+
+def test_a_learned_1m_point_is_capped_when_1m_is_switched_off():
+    with _line_env(CLAUDE_CODE_DISABLE_1M_CONTEXT="1"):
+        _learn("claude-opus-5-5", 368_000)
+        assert compaction_line(50_000, model="claude-opus-5-5") == (167_000, "limit")
 
 
 def test_the_auto_compact_window_env_and_setting():
+    # Claude Code compacts ~33k under the chosen window, as under `auto` 400K.
     with _line_env(CLAUDE_CODE_AUTO_COMPACT_WINDOW="150k"):
         assert auto_compact_window() == 150_000
-        assert compaction_line(50_000, model="claude-opus-5-5") == (150_000, "limit")
+        assert compaction_line(50_000, model="claude-opus-5-5") == (117_000, "limit")
     with _line_env(settings={"autoCompactWindow": 120_000}):
-        assert compaction_line(50_000, model="claude-opus-5-5") == (120_000, "limit")
+        assert compaction_line(50_000, model="claude-opus-5-5") == (87_000, "limit")
     # The env var beats the setting, and out-of-range values are ignored.
     with _line_env(settings={"autoCompactWindow": 120_000},
                    CLAUDE_CODE_AUTO_COMPACT_WINDOW="180000"):
@@ -506,9 +531,38 @@ def test_the_auto_compact_window_env_and_setting():
         assert auto_compact_window() is None
 
 
-def test_the_percentage_override_only_lowers():
+def test_a_per_model_autocompact_setting_is_read():
+    """`/autocompact` saves under modelSettings.<canonical id> (2.1.288+) and
+    beats the top-level key for that model."""
+    one_m = {"modelSettings": {"claude-opus-5-5": {"autoCompactWindow": 1_000_000}},
+             "autoCompactWindow": 200_000}
+    with _line_env(settings=one_m):
+        assert compaction_line(50_000, model="claude-opus-5-5") == (967_000, "limit")
+        # Matched from a provider id too; another model falls to the top level.
+        assert compaction_line(
+            50_000, model="us.anthropic.claude-opus-5-5-v1:0")[0] == 967_000
+        assert compaction_line(50_000, model="claude-sonnet-5-6")[0] == 167_000
+    with _line_env(settings={"modelSettings": {"claude-opus-5-5": {
+            "autoCompactWindow": "auto"}}}):
+        assert compaction_line(50_000, model="claude-opus-5-5") == (367_000, "limit")
+    # The env var still wins over a saved per-model size.
+    with _line_env(settings=one_m, CLAUDE_CODE_AUTO_COMPACT_WINDOW="400k"):
+        assert compaction_line(50_000, model="claude-opus-5-5") == (367_000, "limit")
+
+
+def test_a_chosen_window_beats_history():
+    """Settings say what the session does NOW; history may predate the change."""
+    with _line_env(settings={"modelSettings": {"claude-opus-5-5": {
+            "autoCompactWindow": 1_000_000}}}):
+        _learn("claude-opus-5-5", 368_000)
+        assert compaction_line(50_000, model="claude-opus-5-5") == (967_000, "limit")
+
+
+def test_the_percentage_override():
     with _line_env(CLAUDE_AUTOCOMPACT_PCT_OVERRIDE="50"):
         assert compaction_line(50_000, window=200_000) == (100_000, "limit")
+        # "On native 1M models ... it makes the default window 1M."
+        assert compaction_line(50_000, model="claude-opus-5-5") == (500_000, "limit")
     with _line_env(CLAUDE_AUTOCOMPACT_PCT_OVERRIDE="100"):
         assert compaction_line(50_000, window=200_000) == (167_000, "limit")
 
@@ -516,7 +570,8 @@ def test_the_percentage_override_only_lowers():
 def test_the_idle_floor_is_tunable_and_clamped():
     with _line_env(CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS="300000"):
         assert idle_floor() == 300_000
-        assert compaction_line(50_000, window=1_000_000) == (300_000, "idle")
+        # Never the line: idle compaction only fires after a break.
+        assert compaction_line(50_000, window=1_000_000) == (967_000, "limit")
     with _line_env(CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS="20000"):
         assert idle_floor() == 100_000          # "values below 100000 are raised"
     with _line_env(CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS="junk"):
@@ -538,17 +593,25 @@ def test_an_explicit_limit_keeps_the_old_percentage_behaviour():
         assert assess(700_000, 699_000, model="claude-opus-5-5").level == "warn"
 
 
-def test_haiku_5_5_is_a_native_1m_model():
+def test_haiku_5_5_and_the_5_6_models_are_native_1m():
     with _line_env():
         assert native_window("claude-haiku-5-5") == 1_000_000
         assert native_window("claude-haiku-4-5") is None
+        assert native_window("claude-opus-5-6") == 1_000_000
+        assert native_window("claude-sonnet-5-6") == 1_000_000
 
 
-def test_the_idle_note_explains_breaks_and_the_distance_left():
+def test_the_idle_clause_rides_along_only_past_the_idle_floor():
     with _line_env():
-        out = render_alert(assess(180_000, 179_000, model="claude-opus-5-5"))
-    assert "compacts at ~200,000" in out and "~20,000 to go" in out
-    assert "break" in out and "fresh session" in out
+        out = render_alert(assess(276_000, 275_000, model="claude-opus-5-5"))
+    assert "compacts at ~367,000" in out and "~91,000 to go" in out
+    assert "break" in out and "handoff" in out
+    with _line_env(CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS="300000"):
+        out = render_alert(assess(276_000, 275_000, model="claude-opus-5-5"))
+    assert "break" not in out
+    with _line_env(settings={"idleCompaction": False}):
+        out = render_alert(assess(276_000, 275_000, model="claude-opus-5-5"))
+    assert "break" not in out
 
 
 def test_a_switch_to_a_smaller_model_is_flagged_and_skips_the_surge():
@@ -558,16 +621,21 @@ def test_a_switch_to_a_smaller_model_is_flagged_and_skips_the_surge():
         assert a.level == "urgent" and a.switched and a.added == 0
         assert "model switch lowered" in render_alert(a)
         # Switching UP is not "lowered", even when still urgent.
-        b = assess(185_000, 184_000, model="claude-opus-5-5",
+        b = assess(340_000, 339_000, model="claude-opus-5-5",
                    previous_model="claude-opus-4-6")
         assert b.level == "urgent" and not b.switched
 
 
 def test_surge_is_measured_against_the_line_not_the_window():
     with _line_env():
-        # +60k at 100k on a 1M model: 1M-relative it's 6% (quiet), but the line
-        # is 200k, so 30% of it in one turn with ~1 turn left.
-        a = assess(100_000, 40_000, model="claude-opus-5-5")
+        # Against the real 367k line, +40k at 100k leaves 6 turns: quiet.
+        # +45k is 12% of the line with 5 turns left: a surge.
+        assert assess(100_000, 60_000, model="claude-opus-5-5") is None
+        assert assess(100_000, 55_000, model="claude-opus-5-5").level == "surge"
+        # +90k at 200k on the same line: 24% of it, one turn left.
+        a = assess(290_000, 200_000, model="claude-opus-5-5")
+        assert a is not None and a.level == "warn" and a.turns_left == 0
+        a = assess(200_000, 110_000, model="claude-opus-5-5")
         assert a is not None and a.level == "surge" and a.turns_left == 1
 
 
@@ -578,7 +646,30 @@ def test_alert_dedup_is_per_model():
     assert should_alert_context(sid, "warn", key="claude-opus-4-6") is True
 
 
-def test_past_the_line_says_so_instead_of_zero_to_go():
+def test_just_past_the_line_says_so_instead_of_zero_to_go():
     with _line_env():
-        out = render_alert(assess(232_454, 231_000, model="claude-opus-5-5"))
-    assert "past the ~200,000 point" in out and "to go" not in out
+        out = render_alert(assess(372_000, 371_000, model="claude-opus-5-5"))
+    assert "past the ~367,000 point" in out and "to go" not in out
+
+
+def test_a_session_well_past_its_predicted_line_corrects_the_line():
+    """Not compacted at 400k when 367k was predicted: this session has a bigger
+    window (an --autocompact flag), so stop telling it it's past the point."""
+    with _line_env():
+        a = assess(400_000, 399_000, model="claude-opus-5-5")
+        assert a is None
+        out = render_alert(assess(900_000, 899_000, model="claude-opus-5-5"))
+        assert "compacts at ~967,000" in out and "past the ~" not in out
+
+
+def test_the_payload_window_beats_the_model_table():
+    from clawness.context_watch import payload_window
+    assert payload_window({"context_window": {"context_window_size": 200_000}}) == 200_000
+    for bad in ({}, {"context_window": None}, {"context_window": {}},
+                {"context_window": {"context_window_size": "1M"}},
+                {"context_window": {"context_window_size": True}}):
+        assert payload_window(bad) is None
+    with _line_env():
+        # The harness says 200k (e.g. 1M switched off by a policy we can't see).
+        a = assess(150_300, 149_000, model="claude-opus-5-5", window=200_000)
+        assert a is not None and a.level == "urgent" and a.usage.line == 167_000

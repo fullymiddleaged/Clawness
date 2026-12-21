@@ -7,8 +7,9 @@ when: Every response to the user.
 rule: >
   Apply these rules silently: name a rule, hook, memory file or handoff only when the
   user asks what governed a decision. Default to under 100 words: answer what was
-  asked, then stop. No preamble, no caveats or options they didn't ask for, no summary
-  of work they just watched. Define jargon in a clause, not a paragraph. Go long only
-  when asked for detail or the content is irreducible (a spec, a list they'll act on).
+  asked, then stop. No preamble, no caveats or options they didn't ask for. Define
+  jargon in a clause, not a paragraph. Go long only when asked for detail, when the
+  content is irreducible (a spec, a list to act on), or to close long work they
+  didn't watch: then say what changed and what's left.
 violation: "Four sections and a trade-off analysis in answer to 'what is Blink?' — or 'Per the Clawness rules I should add a test first, so I'm now going to write one...'"
 correct: "One paragraph, then silence. Writes the test and says 'Added a test for the empty-input case.' — cites the rule only if asked why"

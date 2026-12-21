@@ -143,7 +143,7 @@ def test_carry_on_means_start_the_work_not_interview_the_user():
     # has to say "start", not "summarize and wait".
     note = render_handoff_note(find_handoff(_project(SAMPLE)))
     assert "carry on" in note
-    assert "go straight to Next steps and start work" in note
+    assert "go straight to its next step and start work" in note
     assert "without an interview" in note
     # ...and the other branch survives, for a user who opens with something else.
     assert "Otherwise open the session by telling" in note
@@ -205,7 +205,7 @@ def test_the_rename_suggestion_is_off_by_default(monkeypatch):
         "# Handoff — v1.9.0 release\n\n**Next:** push the tag\n")))
     assert "/rename" not in note
     # ...and the rest of the instruction is untouched by its absence.
-    assert "go straight to Next steps and start work" in note
+    assert "go straight to its next step and start work" in note
 
 
 def test_the_note_offers_a_session_name_when_opted_in(monkeypatch):
@@ -227,7 +227,7 @@ def test_a_date_only_heading_offers_no_name_rather_than_a_bad_one(monkeypatch):
     note = render_handoff_note(find_handoff(_project(SAMPLE)))
     assert "/rename" not in note
     # ...and the rest of the instruction is untouched by its absence.
-    assert "go straight to Next steps and start work" in note
+    assert "go straight to its next step and start work" in note
 
 
 def test_age_is_reported_but_never_changes_the_instruction():
@@ -459,7 +459,7 @@ def test_autostart_fires_once_per_handoff_and_rearms_on_rewrite():
 def test_autostart_note_starts_work_but_keeps_the_escape_hatch():
     path = _project(MARKED) / ".clawness" / "handoff.md"
     note = render_handoff_note(path, autostart=True)
-    assert "Begin on Next at your first turn" in note
+    assert "next step is this session's first piece of work" in note
     assert "plainly a different task" in note
     assert "then wait" not in note
     assert "then wait" in render_handoff_note(path)
@@ -509,7 +509,7 @@ def test_pickup_hook_returns_json_for_a_marked_handoff():
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout)["hookSpecificOutput"]
     assert out["hookEventName"] == "SessionStart"
-    assert "Begin on Next" in out["additionalContext"]
+    assert "first piece of work" in out["additionalContext"]
     assert out["initialUserMessage"]
     assert out["sessionTitle"] == "split-the-store"   # "session" is a skip word
 

@@ -324,6 +324,18 @@ _CHATTER = frozenset("""
 """.split())
 _CHATTER_MAX_WORDS = 12
 
+# Quantifiers and determiners that _CHATTER leaves out because, alone, they
+# aren't conversational filler ("every" is no acknowledgement). `_explain_away`
+# needs them as function words all the same: "this session changes behaviour
+# for EVERY package" kept FA-DEPENDS-001 in a Python repo because "every"
+# appeared in its prose and nothing on-stack above it happened to share the
+# word, so a determiner read as a second topic. Used only there, so is_chatter
+# keeps its own narrower definition.
+_FUNCTION_WORDS = _CHATTER | frozenset("""
+    every each any some other others another many much most few several both
+    either neither same such own very really only even whole entire
+""".split())
+
 
 def is_chatter(query: str) -> bool:
     """True for a short prompt with nothing to retrieve on (see _CHATTER)."""
@@ -1230,7 +1242,7 @@ class Clawness:
         if self.stack_domains is None or self._bm25 is None:
             return ranked
         words = {t for t in query_tokens
-                 if not t.startswith("__") and t not in _CHATTER}
+                 if not t.startswith("__") and t not in _FUNCTION_WORDS}
         if not words:
             return ranked
         tfs = self._bm25._term_freqs
@@ -1351,7 +1363,7 @@ class Clawness:
         # --- mandatory rules (always present) ---
         if abbreviate_mandatory and self._mandatory_rules:
             ids = ", ".join(r.id for r in self._mandatory_rules)
-            mandatory_block = f"MANDATORY (in context above, still binding): {ids}"
+            mandatory_block = f"MANDATORY (shown in full earlier this session, still in force): {ids}"
         else:
             mandatory_block = "\n\n".join(
                 r.render(compact=self._mandatory_compact) for r in self._mandatory_rules

@@ -5,6 +5,7 @@ description: >
   official documentation, then record what was established as a version stamp
   (applies_to / verified / sources) on each rule individually. For maintainers and
   fork maintainers. Reports verdicts and writes stamps; never rewrites rule text.
+disable-model-invocation: true
 ---
 
 # Audit a rule domain

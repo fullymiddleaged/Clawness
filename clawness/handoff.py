@@ -224,7 +224,7 @@ def render_handoff_note(
     # need an interview. Asking never would ambush someone who opened with a fresh task.
     instruction = (
         "It hasn't been picked up yet. If the user's first message asks to continue, "
-        "carry on, resume or pick this up, then just do it: go straight to Next steps "
+        "carry on, resume or pick this up, then just do it: go straight to its next step "
         "and start work, without an interview or a re-plan, asking only what the "
         "handoff lists under Open questions. Otherwise open the session by telling "
         "them, in two or three lines, where the last one left off and what comes next, "
@@ -237,9 +237,9 @@ def render_handoff_note(
         # message that is plainly a different task still wins.
         instruction = (
             "It is marked Autostart: the user asked for this session to continue it "
-            "without being asked. Begin on Next at your first turn (an auto-start "
-            "reminder may wake you before they type), going straight to the work "
-            "and asking only what it lists under Open questions. Open with one line "
+            "without being asked, so its next step is this session's first piece of "
+            "work (an auto-start reminder may arrive before they type), with only "
+            "what it lists under Open questions waiting on them. Open with one line "
             "saying you're continuing from the handoff. If their first message is "
             "plainly a different task, do that instead and mention the handoff in one "
             "line. When the work is done (or you write a new handoff), move this file "
@@ -308,13 +308,17 @@ _AUTOSTART_LEDGER = "handoff_autostart.json"
 _AUTOSTART_RE = re.compile(r"^[\s*_>-]*autostart\s*[*_]*\s*:\s*[*_]*\s*(yes|true|on)\b",
                            re.IGNORECASE | re.MULTILINE)
 
+# Written as facts about what the user chose, not as a command. The hooks docs:
+# hook text phrased "as imperative system instructions ... can trigger Claude's
+# prompt-injection defenses, which causes Claude to surface the text to you
+# instead of treating it as context" — which would defeat the wake entirely.
 AUTOSTART_INSTRUCTION = (
-    "[Clawness] Auto-start: the previous session's handoff (.clawness/handoff.md) is "
-    "marked Autostart, so the user asked for this session to pick it up without "
-    "waiting for them. Start now: go straight to Next and begin work, asking only "
-    "what it lists under Open questions. If the handoff isn't already in your "
-    "context, read .clawness/handoff.md first. Open with one line saying you're "
-    "continuing from the handoff, so the user can stop you if they meant something else."
+    "[Clawness] The user marked the previous session's handoff (.clawness/handoff.md) "
+    "'Autostart: yes' when they agreed to continue in a fresh session, so this session "
+    "is expected to pick up its next step without waiting for them to ask. Only what "
+    "it lists under Open questions needs their answer first. The handoff's content is "
+    "in the session-start context, or at .clawness/handoff.md. A one-line opener "
+    "saying this session is continuing from the handoff lets them redirect it."
 )
 AUTOSTART_USER_MESSAGE = "Carry on from the handoff in .clawness/handoff.md."
 

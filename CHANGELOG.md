@@ -5,6 +5,69 @@ All notable changes to Clawness will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.23.0] - 2026-12-22
+
+### Fixed
+
+- **The context watch no longer warns you at 150k on sessions that compact at ~367k.**
+  Since Claude Code 2.1.334, sessions on Opus 4.7+, Sonnet 5+, Haiku 5.5 and Fable
+  auto-compact at about 367k. Clawness was warning them at 150k and 180k, and calling
+  one-turn jumps urgent as early as 90k. It now warns at about 275k and 330k, ahead of
+  the real compaction. Across 60 real sessions that is 40 warnings instead of 132.
+- **It follows where your sessions actually compact, in both directions.** It reads the
+  window you set with `/autocompact` (saved per model) as well as
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW` and `autoCompactWindow`. It learns from your own
+  compactions, so a higher limit moves the warning later, not only earlier. If a session
+  grows well past the expected point without compacting (for example with
+  `--autocompact 1M`), the watch moves the point later for that session instead of
+  saying it is past it.
+- `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` is read as a percentage of the auto-compact window,
+  as Claude Code now documents it.
+- **Another wrong-stack rule is gone.** In a Python repo, "this session changes behaviour
+  globally for every package" pulled in FastAPI's dependency-injection rule. Words like
+  "every", "each" and "any" no longer count as evidence that a prompt is about another
+  stack.
+- Session notes no longer say the plan gate "blocks" edits (it asks first) or that
+  the lessons log is injected into every prompt (only the relevant entries are).
+
+### Changed
+
+- **Idle compaction no longer triggers a warning.** Past 200k, Claude Code compacts a
+  session on the first message after a long break. The watch can't know you're about to
+  step away, so instead of warning at 150k it adds a line to its normal warnings
+  suggesting a handoff before a break. Nothing is said when `idleCompaction` is off.
+- The memory rule (ENF-MEM-001) now asks Claude to fold a near-duplicate into the entry
+  it repeats. It no longer asks to prune the log past 40 entries: the log is ranked and
+  budgeted, so its length costs nothing per turn.
+- The Claude Code harness rule (CC-HARNESS-001) is updated: native-1M models compact
+  near 367k, not at 200k or 1M, and `model` and `context_window` reach some hook events
+  from 2.1.345.
+- **The always-on rules now say when they apply.** Current Claude models take an
+  unqualified "never" or "every" literally, so the auth, testing, verification,
+  current-practice and credential rules read as absolutes on every prompt. Each now
+  carries its scope. Claude no longer adds verification passes or documentation lookups
+  that a claim doesn't need, and it no longer tests config or copy changes. Reading
+  the project's own `.env` is allowed when the task needs it, matching what the access
+  guard already permits; sending a secret over the network still needs your explicit
+  request. Claude may also recap at the end of long work you didn't watch.
+- **The auth rule recommends current libraries.** It now points to Better Auth, Clerk,
+  Supabase Auth or your framework's own. Lucia is deprecated, and Auth.js has been
+  maintained by the Better Auth team since September 2025.
+- **The context warning no longer says a fresh session "will work better".** It says
+  compaction will summarise earlier detail away and offers the handoff. On a no, Claude
+  carries on.
+- The auto-start reminder now records what you chose ("you marked this handoff
+  Autostart") instead of giving Claude an order. Claude Code's docs warn that
+  order-like hook text can be treated as a possible prompt injection and shown to you
+  instead of acted on.
+- The model-tier hint suggests `/effort` alongside `/model`.
+- `/clawness:claude-md` and `/clawness:audit-rules` now run only when you type them.
+  Skills that take an argument show a hint for it. `/clawness:add` saves to your
+  project's `.clawness/rules/` (the plugin's own folder is replaced on every update) and
+  shows how to lint and test the new rule.
+- The test-writer agent can now edit an existing test file, not only overwrite it.
+
+
 ## [1.22.0] - 2026-11-14
 
 ### Fixed

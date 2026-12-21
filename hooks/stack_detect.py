@@ -133,8 +133,8 @@ def main() -> None:
         )
         if versions:
             note += (
-                " Write code for the MAJOR VERSIONS shown, not the newest release you "
-                "know of — check the manifest before using an API you believe is current."
+                " Write code for the major versions shown rather than the newest release "
+                "you know of; the manifest settles which API shape applies."
             )
         note += " Correct this if the codebase says otherwise. Silence with CLAW_NO_STACK_NOTE=1."
         print(note)

@@ -7,6 +7,7 @@ description: >
   .claude/rules/ and prompt-specific conventions to .clawness/rules/, and
   leaving load-bearing "don't undo this" content where it is. Destructive
   and deliberate: run it when you have the session to spend.
+disable-model-invocation: true
 ---
 
 # Shrink CLAUDE.md

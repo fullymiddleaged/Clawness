@@ -59,10 +59,10 @@ from _hookutil import git_root, read_payload, session_cwd  # noqa: E402
 
 NOTE = (
     "[Clawness] Created .clawness/memory.md for this project — a lessons-learned log "
-    "that Clawness injects into every prompt so hard-won fixes and recurring gotchas "
-    "survive across sessions. Early in this session, briefly tell the user it now "
-    "exists and that they can grow it by saying \"remember this: ...\" (you append a "
-    "terse bullet to the file) or by editing it directly. Suggest committing it so "
+    "whose entries Clawness surfaces when a prompt relates to them, so hard-won fixes "
+    "and recurring gotchas survive across sessions. Early in this session, briefly tell the user it now "
+    "exists and that they can grow it by saying \"remember this: ...\" (you add one line "
+    "under its Lessons heading) or by editing it directly. Suggest committing it so "
     "the team shares the same knowledge. The user can silence this with CLAW_NO_MEMORY=1."
 )
 

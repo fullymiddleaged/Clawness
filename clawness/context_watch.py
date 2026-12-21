@@ -35,7 +35,7 @@ from pathlib import Path
 # session got, so we assume the smaller window and let `infer_limit` correct upward
 # when observed usage proves otherwise — being wrong low means an early warning,
 # being wrong high means no warning at all, and only one of those is recoverable.
-_WINDOW_TIERS = (200_000, 1_000_000)
+_WINDOW_TIERS = (200_000, 400_000, 1_000_000)
 DEFAULT_LIMIT = _WINDOW_TIERS[0]
 
 # Models whose window is NATIVELY 1M in Claude Code — no `[1m]` variant, no opt-in
@@ -123,7 +123,8 @@ def declared_window(model: str | None) -> int | None:
     return value
 
 # Thresholds as a fraction of the COMPACTION LINE — where this session will
-# actually compact (`compaction_line`), not the raw window.
+# actually compact while being worked (`compaction_line`), not the raw window
+# and not the idle-compaction floor.
 DEFAULT_WARN = 0.75
 DEFAULT_URGENT = 0.90
 # The pre-1.21 thresholds, as a fraction of the window. Still used when the
@@ -136,12 +137,20 @@ WINDOW_URGENT = 0.85
 # CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS ("Values below 100000 are raised").
 DEFAULT_IDLE_FLOOR = 200_000
 _IDLE_FLOOR_MIN = 100_000
-# Where limit compaction fires below the window. The docs give ~967K for a
-# native 1M window and "the 200K boundary" for 200k models; the user's own
-# transcripts put the latter at ~167.6k. Both points fit window - 33k, so that
-# is the default for any window; `compaction.learned_hard_point` overrides it
-# per model wherever a real compaction has been seen.
+# Where limit compaction fires below the auto-compact window. The docs give
+# "On `auto` at 400K, compaction runs at about 367K tokens", ~967K after
+# `/autocompact 1M`, and the 200K boundary for 200k models (~167.6k in the
+# user's transcripts). All three fit window - 33k.
 _COMPACT_RESERVE = 33_000
+# The auto-compact window Claude Code's `auto` setting picks on a native-1M
+# model since 2.1.334 ("On current models with a native 1M context window,
+# `auto` is 400K"). The window stays 1M; compaction runs at ~367K.
+NATIVE_1M_AUTO_WINDOW = 400_000
+# How far past the predicted line a session may sit before the prediction is
+# taken as wrong for THIS session. Compaction fires on the turn that crosses
+# the line, so a reading a little over it is normal: the user's history shows
+# hard-limit compactions at up to +5k over 367K.
+_OVERSHOOT = 15_000
 # Below this many tokens, don't discuss context at all — a fresh session should
 # never be told it's filling up, whatever the percentages say.
 MIN_TOKENS_TO_REPORT = 20_000
@@ -165,6 +174,7 @@ class Usage:
     limit: int
     line: "int | None" = None
     kind: str = "window"
+    idle: "int | None" = None   # idle-compaction floor, when it sits below the line
 
     @property
     def fraction(self) -> float:
@@ -360,31 +370,89 @@ def idle_floor() -> int:
     return max(_IDLE_FLOOR_MIN, value) if value else DEFAULT_IDLE_FLOOR
 
 
-def auto_compact_window(layers: "list[dict] | None" = None) -> "int | None":
-    """The user's auto-compact window, env var first (it "takes precedence over
-    the command, the flag, and the `autoCompactWindow` setting"), else None.
-    Values outside the documented 100K-1M range are ignored, not clamped."""
+def _canonical(model: "str | None") -> "str | None":
+    """The canonical id Claude Code keys `modelSettings` by (`claude-opus-5-5`),
+    from a transcript, alias-free, `[1m]`, date-suffixed or provider id."""
+    if not model:
+        return None
+    m = _NATIVE_1M_RE.search(model.lower())
+    if not m:
+        return None
+    family, major, minor = m.group(1), m.group(2), m.group(3)
+    if minor and len(minor) <= 2:
+        return f"claude-{family}-{major}-{minor}"
+    return f"claude-{family}-{major}"
+
+
+def _model_setting(model: "str | None", layers: "list[dict]"):
+    """`modelSettings[<model>].autoCompactWindow` from the first layer that has
+    one. `/autocompact` saves here (2.1.288+), and for that model it beats the
+    top-level `autoCompactWindow` in the same file."""
+    keys = [k for k in (model, _canonical(model)) if k]
+    if not keys:
+        return None
+    for data in layers:
+        table = data.get("modelSettings")
+        if not isinstance(table, dict):
+            continue
+        for key in keys:
+            entry = table.get(key)
+            if isinstance(entry, dict) and entry.get("autoCompactWindow") is not None:
+                return entry["autoCompactWindow"]
+    return None
+
+
+def auto_compact_window(layers: "list[dict] | None" = None,
+                        model: "str | None" = None) -> "int | None":
+    """The auto-compact window the user chose, or None for `auto`/unset.
+
+    Claude Code's order: `CLAUDE_CODE_AUTO_COMPACT_WINDOW` ("takes precedence
+    over the command, the flag, and the `autoCompactWindow` setting"), then a
+    per-model `modelSettings` entry, then the top-level setting. `"auto"` means
+    "the window tuned for the model" and yields None here. Values outside the
+    documented 100K-1M range are ignored, not clamped."""
     value = _parse_tokens(os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW", ""))
     if value is None:
-        from clawness.model_advisor import read_setting
-        value = _parse_tokens(read_setting("autoCompactWindow", layers))
+        from clawness.model_advisor import read_setting, read_settings
+        layers = read_settings() if layers is None else layers
+        raw = _model_setting(model, layers)
+        if raw is None:
+            raw = read_setting("autoCompactWindow", layers)
+        value = _parse_tokens(raw)
     if value is None or not (100_000 <= value <= 1_000_000):
         return None
     return value
 
 
+def idle_compaction_enabled(layers: "list[dict] | None" = None) -> bool:
+    """False when the user switched idle compaction off (`idleCompaction`)."""
+    from clawness.model_advisor import read_setting
+    return read_setting("idleCompaction", layers) is not False
+
+
+def _hard_point(window: int) -> int:
+    return max(window // 2, window - _COMPACT_RESERVE)
+
+
 def compaction_line(tokens: int, model: "str | None" = None,
                     window: "int | None" = None) -> "tuple[int, str]":
     """
-    (line, kind): the size at which this session will compact, and why.
+    (line, kind): where this session will compact while it is being worked.
 
-    The hard point is the lowest of: the window's default (window - 33k), the
-    user's auto-compact window, `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` (which the docs
-    say can only lower it), and what this model has been SEEN to compact at
-    (`clawness.compaction`). Idle compaction then caps it: past the idle floor,
-    a break compacts the session whatever the hard point says — which, on a 1M
-    model, is what actually happens. Nothing here depends on a model list, so a
-    new model with a bigger window needs no change.
+    Best evidence first:
+      1. The auto-compact window the user chose (env, `/autocompact` per model,
+         setting) — Claude Code compacts ~33k under it.
+      2. Where this model's sessions have ACTUALLY hard-limit compacted
+         (`clawness.compaction`) — raises the line as readily as it lowers it,
+         and covers what can't be read from here (the `--autocompact` flag,
+         managed policy, a plan's different default).
+      3. The documented default: 400K `auto` on a native-1M model (~367K),
+         else the window (~167K on a 200k model).
+    `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` then lowers it to that percentage of the
+    auto-compact window. Idle compaction is deliberately NOT a line here: it
+    fires only on the first message after a long break, and treating its 200K
+    floor as the line warned active 400K sessions at 150K (1.21-1.22).
+    kind is "limit", or "window" when compaction is off.
     """
     from clawness.model_advisor import read_settings
     window = window or infer_limit(tokens, model=model)
@@ -392,28 +460,30 @@ def compaction_line(tokens: int, model: "str | None" = None,
     if compaction_disabled(layers):
         return window, "window"
 
-    hard = max(window // 2, window - _COMPACT_RESERVE)
-    acw = auto_compact_window(layers)
-    if acw:
-        hard = min(hard, acw, window)
     pct = _env_float("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", 0.0)
-    if 1 <= pct <= 100:
-        hard = min(hard, int(min(acw or window, window) * pct / 100))
-    try:
-        from clawness.compaction import learned_hard_point
-        learned = learned_hard_point(model)
-    except Exception:
-        learned = None
-    # Ignore a learned point under half the current hard point: it was recorded
-    # under different settings (CLAUDE_CODE_DISABLE_1M_CONTEXT on a 1M model,
-    # a small auto-compact window since removed), and once those are gone the
-    # model never limit-compacts at that size again, so it would never age out.
-    if learned and learned >= hard // 2:
-        hard = min(hard, learned)
+    pct = pct if 1 <= pct <= 100 else 0.0
+    native = native_window(model) is not None
 
-    floor = idle_floor()
-    if floor < hard:
-        return floor, "idle"
+    chosen = auto_compact_window(layers, model)
+    if chosen:
+        acw = min(chosen, window)
+        hard = _hard_point(acw)
+    else:
+        # The override "makes the default window 1M" on native-1M models.
+        acw = min(NATIVE_1M_AUTO_WINDOW, window) if native and not pct else window
+        hard = _hard_point(acw)
+        try:
+            from clawness.compaction import learned_hard_point
+            learned = learned_hard_point(model)
+        except Exception:
+            learned = None
+        if learned and not pct:
+            if os.environ.get("CLAUDE_CODE_DISABLE_1M_CONTEXT", "") not in ("", "0"):
+                # The session is 200k whatever history says about a 1M model.
+                learned = min(learned, _hard_point(window))
+            hard = learned
+    if pct:
+        hard = min(hard, int(acw * pct / 100))
     return hard, "limit"
 
 
@@ -426,6 +496,7 @@ def assess(
     surge_fraction: float | None = None,
     model: str | None = None,
     previous_model: str | None = None,
+    window: int | None = None,
 ) -> Alert | None:
     """
     Decide whether this turn deserves an alert, and at what level.
@@ -433,7 +504,9 @@ def assess(
     Thresholds are fractions of the compaction line, so the alert lands before
     compaction rather than before a 1M window fills — which it never does. An
     explicit *limit* (or `CLAW_CONTEXT_LIMIT`) keeps the old percentage-of-window
-    behaviour. *previous_tokens* is what the last prompt measured, used for the
+    behaviour. *window* is the context window when the harness reported it
+    (`context_window.context_window_size`, 2.1.345+); it beats the model-id
+    table. *previous_tokens* is what the last prompt measured, used for the
     growth signal; across a model switch (*previous_model* differs) there is no
     meaningful growth, but a switch that lands the session past its new line is
     flagged. Returns None when the session is comfortable — the common case, and
@@ -446,8 +519,16 @@ def assess(
     if explicit and explicit > 0:
         window, line, kind = explicit, explicit, "window"
     else:
-        window = infer_limit(tokens, model=model)
+        window = window if window and window > 0 else infer_limit(tokens, model=model)
         line, kind = compaction_line(tokens, model=model, window=window)
+        if kind == "limit" and tokens > line + _OVERSHOOT:
+            # Well past the predicted line and not compacted: the prediction is
+            # wrong for THIS session (a `--autocompact` flag, a policy we can't
+            # read). Step up to the window's own point rather than tell a
+            # session it is "past" a line it evidently doesn't have.
+            line = _hard_point(max(window, infer_limit(tokens, model=model)))
+            if tokens > line + _OVERSHOOT:
+                line, kind = window, "window"
     by_window = kind == "window"
 
     warn = warn if warn is not None else _env_float(
@@ -457,7 +538,15 @@ def assess(
     surge_fraction = (surge_fraction if surge_fraction is not None
                       else _env_float("CLAW_CONTEXT_SURGE", DEFAULT_SURGE_FRACTION))
 
-    usage = Usage(tokens=tokens, limit=window, line=line, kind=kind)
+    idle = None
+    if not by_window:
+        try:
+            floor = idle_floor()
+            if floor < line and idle_compaction_enabled():
+                idle = floor
+        except Exception:
+            idle = None
+    usage = Usage(tokens=tokens, limit=window, line=line, kind=kind, idle=idle)
     changed_model = bool(model and previous_model and model != previous_model)
     # "Switched" means the switch LOWERED the line — the case that can put a
     # session past its compaction point without it having grown at all.
@@ -506,30 +595,31 @@ def render_alert(alert: Alert) -> str:
         else:
             head = (f"[Clawness] Context is at {u.tokens:,} tokens, past the ~{u.line:,} "
                     "point where this session compacts.")
-        if u.kind == "idle":
-            head += (f" Past ~{u.line:,}, Claude Code compacts it on the first message "
-                     "after a break of about an hour, so mention that a handoff before "
-                     "stepping away avoids it.")
+        if u.idle and u.tokens >= u.idle and alert.level != "surge":
+            head += (f" It is also past ~{u.idle:,}, where Claude Code compacts a "
+                     "session on the first message after a long break, so mention "
+                     "that a handoff before stepping away avoids that.")
         if alert.switched:
             head += (" The model switch lowered the compaction point, so this session "
                      "is closer to it than it was a turn ago.")
 
     if alert.level == "urgent":
+        # Facts, not a verdict on the session: current models hold quality across
+        # the window, so the real cost is compaction summarising detail away —
+        # and "a fresh session will work better" overstated it into a nag.
         body = (
-            "Tell the user plainly that this session is close to being compacted, which "
-            "summarises away detail, and that a fresh session will work better than "
-            "continuing. Offer first to write a handoff "
-            "to .clawness/handoff.md (where you were, current state, next step) that "
-            "the next session picks up and starts on by itself: on a yes, write it with "
-            "'**Autostart:** yes', then tell them to type /clear or open a new session, "
-            "and work resumes without them typing anything else. Add any durable lesson "
-            "to .clawness/memory.md too. Don't write either unless they say yes."
+            "In a line or two, tell the user the session is close to compacting, which "
+            "summarises earlier detail away, and offer a handoff to .clawness/handoff.md "
+            "(where you were, current state, next step) that a fresh session picks up "
+            "and starts on by itself. On a yes, write it with '**Autostart:** yes' plus "
+            "any durable lesson in .clawness/memory.md, then tell them to type /clear or "
+            "open a new session. On anything else, carry on here."
         )
     elif alert.level == "warn":
         body = (
-            "Mention to the user, once and briefly, that context is filling up and a "
-            "fresh session may be worth it soon — especially before starting anything "
-            "large. Then carry on with their request."
+            "Mention to the user once, in a few words, that the session is filling "
+            "toward compaction, worth knowing before starting anything large. Then "
+            "carry on with their request."
         )
     else:  # surge
         body = (
@@ -542,6 +632,22 @@ def render_alert(alert: Alert) -> str:
         head += f" At the current rate, roughly {alert.turns_left} turn(s) of headroom."
 
     return f"--- CLAWNESS CONTEXT ---\n{head}\n{body}\n--- END CLAWNESS CONTEXT ---"
+
+
+def payload_window(event: dict) -> "int | None":
+    """`context_window.context_window_size` from a hook payload, or None.
+
+    Claude Code 2.1.345+ sends it on events "such as PreToolUse, PostToolUse,
+    PermissionRequest, Stop, and SubagentStop"; whether UserPromptSubmit gets it
+    is undocumented, so absence is the expected case. It is the model's full
+    window, not the compaction point, so it only replaces the model-id lookup."""
+    cw = event.get("context_window") if isinstance(event, dict) else None
+    if not isinstance(cw, dict):
+        return None
+    size = cw.get("context_window_size")
+    if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
+        return None
+    return size
 
 
 def find_transcript(event: dict, cwd: str, session_id: str) -> Path | None:

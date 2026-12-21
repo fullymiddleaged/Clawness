@@ -226,7 +226,7 @@ def context_note(event: dict, cwd: str, session_id: str) -> str:
     Imported lazily inside the function so a broken/absent context_watch can
     never stop the rules block from printing."""
     from clawness.context_watch import (
-        assess, find_transcript, read_context, render_alert,
+        assess, find_transcript, payload_window, read_context, render_alert,
     )
 
     transcript = find_transcript(event, cwd, session_id)
@@ -238,7 +238,7 @@ def context_note(event: dict, cwd: str, session_id: str) -> str:
     tokens, model = found
     previous, previous_model = context_snapshot_with_model(session_id, tokens, model)
     alert = assess(tokens, previous_tokens=previous, model=model,
-                   previous_model=previous_model)
+                   previous_model=previous_model, window=payload_window(event))
     if not alert or not should_alert_context(session_id, alert.level, key=model):
         return ""
     return render_alert(alert)

@@ -121,7 +121,9 @@ dependency**. No ML models, no services, no Docker.
    design — counting them in would make rule selection vary with memory length; total
    injection ≈ `CLAW_BUDGET` + `CLAW_MEMORY_BUDGET` + a few fixed lines.
    `ENF-MEM-001` (mandatory) is the single rule telling Claude to maintain the file and
-   carries the numeric contract (one line, <=120 chars, max 3 pinned, prune past 40); it
+   carries the numeric contract (one line, <=120 chars, max 3 pinned; near-duplicates are
+   folded in at write time, and there is no size cap — the log is ranked and budgeted, and
+   `CLAW_MEMORY_MAX_ENTRIES` bounds latency); it
    absorbed the near-duplicate ranked `WF-LESSONS-001`, which is gone. The file is
    auto-created on first session by `hooks/memory_init.py` (SessionStart) — gated to
    git work trees, opt-out `CLAW_NO_MEMORY`; it injects a note (like `git_check`) so
@@ -167,30 +169,50 @@ dependency**. No ML models, no services, no Docker.
      Claude Code's assumption for it. **Don't drop either middle tier**: without them a 1M
      session false-alarms all through 140k-200k (an Opus 5.5 session at 158k was told
      "79% full" before 1.19.0), which is exactly how users learn to ignore the warning.
-   - **Thresholds are fractions of the COMPACTION LINE, not the window (1.21.0).**
-     Once 1.19.0 read native 1M windows correctly, 70%/85% meant 700k/850k and the
-     watch went silent. Yet all 15 of the maintainer's 1M-model compactions fired at
-     201k-525k: they were *idle* compactions (first message after a 67-534 minute break,
-     past `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`, default 200k), and the ~967k limit was
-     never reached. On 200k models the limit compaction fired at ~167k, already
-     below the old 85% "urgent" level. `compaction_line` returns the lowest of
-     window - 33k (fits both documented points), Claude Code's auto-compact window,
-     setting or percentage override, and the learned point, then caps it at the idle
-     floor. It never consults a model list, so a bigger future window needs no change.
-     `CLAW_CONTEXT_LIMIT` keeps the old percentage-of-window path (as does compaction
-     switched off), and that's the only place 0.70/0.85 survive.
+   - **Thresholds are fractions of the COMPACTION LINE, not the window (1.21.0), and the
+     line is where the session compacts WHILE BEING WORKED (1.23.0).** Once 1.19.0 read
+     native 1M windows correctly, 70%/85% meant 700k/850k and the watch went silent, so
+     1.21.0 keyed it to a computed line — and capped that line at the 200k idle-compaction
+     floor. That was the 1.21-1.22 nag: since Claude Code 2.1.334, `auto` auto-compact is
+     400K on native-1M models ("compaction runs at about 367K"), and replaying 60 of the
+     maintainer's sessions, 132 alerts fired at 150k/180k on sessions that ran on to
+     ~367k; after the fix, 40, at ~275k/~331k. **Idle compaction is NOT a line, don't
+     restore it:** it fires only on the first message after a ~1h break, which the watch
+     cannot predict, so it rides along as one clause in warn/urgent once past the floor
+     (`Usage.idle`; silent under `idleCompaction: false`). `compaction_line` takes, best
+     evidence first: the auto-compact window the user chose (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`
+     → `modelSettings.<canonical id>.autoCompactWindow`, where `/autocompact` saves since
+     2.1.288 → top-level `autoCompactWindow`; `"auto"` = unset), compacting 33k under it;
+     else the learned point, **which raises as readily as it lowers**; else the documented
+     default (400K `auto` on native-1M ids, else the window), minus 33k.
+     `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` then takes that % of the auto-compact window (and,
+     per the docs, makes a native-1M default window 1M). A chosen window beats history:
+     settings say what the session does NOW. **Live correction:** a reading more than
+     `_OVERSHOOT` (15k) past the line without a compaction proves the line wrong for this
+     session (an `--autocompact` flag we can't read), so `assess` steps up to the window's
+     own point instead of reporting "past the point" forever. A reading just past it is
+     normal — compaction fires on the turn that crosses, up to +5k in the history.
+     `context_window.context_window_size` from the payload (2.1.345+, documented only on
+     tool/stop events, so usually absent on UserPromptSubmit) replaces the model-id window
+     when present. `CLAW_CONTEXT_LIMIT` keeps the old percentage-of-window path (as does
+     compaction switched off), and that's the only place 0.70/0.85 survive.
    - **The learned point** (`clawness/compaction.py`, fed by `hooks/compaction_scan.py`,
-     async SessionStart) reads `compact_boundary` records from every transcript under
+     async SessionStart — every source, so a compaction is learned the moment the session
+     restarts after it) reads `compact_boundary` records from every transcript under
      `<config>/projects` into `<config>/clawness/compaction.json`. It is global, not
      per project, because history spans projects. It learns only `trigger == "auto"`
      with <30 minutes since the last main-chain reply: learning idle compactions would
      teach a 1M model a 201k "limit" it doesn't have. Per-file byte offsets mean no
      byte is read twice; the cold scan of 459 MB took ~1s and later runs ~8ms; a 2s
-     budget bounds any run. The minimum of the last 5 samples ages out a one-off low
-     value, and `compaction_line` ignores a learned point under half the default, since
-     one recorded under `CLAUDE_CODE_DISABLE_1M_CONTEXT` would otherwise never age out.
-     The raw byte search also matches this file's own source when it's discussed in
-     a transcript, so every hit is parsed and checked; don't trust the byte match.
+     budget bounds any run. **The point is the median of the newest 3 samples, not the
+     minimum (1.23.0)**: a minimum can only fall, so a user who raised `/autocompact` sat
+     on the old low point for five compactions, and the old "ignore a learned point under
+     half the default" guard (its stale-sample protection) is what threw away the real
+     367K point against an assumed 967K. A median of 3 shrugs off one outlier and follows
+     a real change after two. Under `CLAUDE_CODE_DISABLE_1M_CONTEXT` a learned point is
+     capped at the 200k window's line. The raw byte search also matches this file's own
+     source when it's discussed in a transcript, so every hit is parsed and checked;
+     don't trust the byte match.
    - Levels: `warn` (0.75 of the line), `urgent` (0.90, recommend a fresh session and
      offer a handoff + memory write), and `surge` — a single turn adding >=12% of the
      line with <=5 turns of headroom left, so a session filling fast is flagged while
@@ -274,7 +296,12 @@ dependency**. No ML models, no services, no Docker.
      docs say the wake "opens the input box with the system reminder already visible";
      whether Claude then acts before the user types needs a real-session test. If it
      doesn't, the autostart note still makes any first message ("go") start the work.
-     Opt-out `CLAW_NO_HANDOFF_AUTOSTART`.
+     Opt-out `CLAW_NO_HANDOFF_AUTOSTART`. **`AUTOSTART_INSTRUCTION` is phrased as
+     facts about what the user chose, never as an order (1.23.0):** the hooks docs say
+     imperative hook text "can trigger Claude's prompt-injection defenses" and get
+     surfaced to the user instead of used — the likeliest reason the wake was unverified.
+     The same goes for every injected note: state facts, say what's expected, keep the
+     explicit "do not start…" restraint where a note must not commission work.
 6. **Framework-version awareness** (`VERSION_WATCH_*` in `clawness/init.py`, surfaced by
    `stack_detect`): `scan_project` returns a `versions` dict alongside `domains`, and the
    SessionStart note reads "Next.js 14.2, React 18.3" rather than bare labels.
@@ -422,7 +449,7 @@ dependency**. No ML models, no services, no Docker.
      file outweighs Clawness's entire injection at full stretch (~851 mandatory + ~3,149
      ranked), forever. This repo's own is ~9,151.
    - **The split is THREE-way and the bulk goes to `.clawness/rules/`, not memory.md.**
-     memory.md is sized for a lessons log (top-3, ~1200 chars, 120/entry, merge past 40)
+     memory.md is sized for a lessons log (top-3, ~1200 chars, 120/entry)
      — a 36k-char CLAUDE.md is 300+ entries to surface three lines, with the line cap
      shredding the rationale that was the payload. Project rules take the same ranking
      engine with no line cap and the full rule format. One-line traps only go to memory.
@@ -806,7 +833,8 @@ dependency**. No ML models, no services, no Docker.
   and exempting it silenced the gate for nearly every session. A hook `ask` still
   reaches the human in auto mode, so the intended flow is "plan, approve once, then auto
   runs freely". Cost: a `claude -p` that starts in auto (third-party providers, 2.1.286)
-  needs `acceptEdits` or `CLAW_NO_PLAN_GATE=1` to run unattended. An unrecognized or missing `permission_mode` (older Claude
+  needs `acceptEdits` or `CLAW_NO_PLAN_GATE=1` to run unattended; since 2.1.302 `claude -p`
+  and SDK runs start in `default` instead, which gates the same way. An unrecognized or missing `permission_mode` (older Claude
   Code build, unexpected value) falls through to asking — same fail-toward-prompt
   direction as the rest of the gate. Don't build a `--headless`/env-detection heuristic
   here: the harness already tells you the thing you'd be inferring.
@@ -835,7 +863,11 @@ dependency**. No ML models, no services, no Docker.
   Appending leaves the genuine rule rendering next to a visible impostor. The feature
   that needed replacement is ranked version overrides, which this costs nothing.
 - **Token efficiency:** mandatory rules render compact (id+RULE only); `CLAW_VERBOSE`
-  / `CLAW_COMPACT` toggle. Keep the per-turn block lean.
+  / `CLAW_COMPACT` toggle. Keep the per-turn block lean. Because `when:` doesn't render,
+  **a mandatory RULE must carry its own scope and reason** ("When building login…",
+  "Credential files outside the project…") — current models take an unscoped
+  "never"/"every" as absolute on every prompt (1.23.0 rescoped six rules for this).
+  Likewise no blanket "check first"/"verify before claiming": it buys over-verification.
 - **Two install paths:** plugin (hooks declared in `plugin.json`, loaded from cache)
   vs manual (`install.sh`/`install.ps1` → editable `pip install` + `setup_settings.py`
   writes hooks to `settings.json`). The plugin path does NOT install the `clawness`

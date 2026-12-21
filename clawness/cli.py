@@ -96,7 +96,7 @@ def cmd_stats(args: argparse.Namespace) -> None:
     # (see session_state / CLAW_FULL_EVERY) — computed, not assumed, so it stays
     # honest as rules are added.
     abbreviated = _estimate_tokens(
-        "MANDATORY (in context above, still binding): "
+        "MANDATORY (shown in full earlier this session, still in force): "
         + ", ".join(r.id for r in wl._mandatory_rules)
     )
     try:

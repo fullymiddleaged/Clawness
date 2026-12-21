@@ -5,10 +5,11 @@ tags: [auth, authentication, session, jwt, token, cookie, csrf, authorization]
 triggers: [login, auth, session, cookie, token, jwt, middleware, protect]
 when: Implementing authentication, sessions, or access control.
 rule: >
-  Use a proven auth library (NextAuth/Auth.js, Clerk, Lucia, Supabase Auth)
-  rather than hand-rolling session management. Store sessions in httpOnly
-  secure cookies, never localStorage. Validate sessions server-side on
-  every protected request. Always check authorization (not just
-  authentication) before returning data.
+  When building login, sessions or access control: use a maintained auth
+  library (Better Auth, Clerk, Supabase Auth, or the framework's own) over hand-rolled
+  sessions. Auth.js now steers new projects to Better Auth; Lucia is deprecated. Keep
+  sessions in httpOnly secure cookies, not localStorage, which any script can read.
+  Validate the session server-side on every protected request, and check authorization,
+  not just authentication, before returning data.
 violation: "localStorage.setItem('token', jwt) or trusting client-side role checks"
 correct: "httpOnly cookie with server-side session validation in middleware"

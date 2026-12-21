@@ -5,8 +5,9 @@ tags: [tests, coverage, validation, ci]
 triggers: [test, spec, unittest, pytest, jest, vitest]
 when: Creating or modifying any function, class, or module.
 rule: >
-  Every new function with business logic must have at least one test.
-  Modifications to existing functions must not reduce test coverage.
-  Tests must be in the corresponding test file before the PR is ready.
+  When you add or change logic whose behaviour matters, add or update a test
+  for it in the matching test file in the same change, and don't reduce existing
+  coverage. Config, copy, formatting and glue with nothing to assert need none; say so
+  when the user might expect one.
 violation: "Adding a calculate_tax() function with no test_calculate_tax()"
 correct: "test_calculate_tax_standard_rate(), test_calculate_tax_zero(), test_calculate_tax_exempt()"

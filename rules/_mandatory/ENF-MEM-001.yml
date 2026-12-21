@@ -9,7 +9,7 @@ rule: >
   constraint — never what code, git log or CLAUDE.md already says, nor narration.
   Lessons go in .clawness/memory.md, never CLAUDE.md — it loads whole every turn, so
   keep it lean: durable orientation only. One line under '## Lessons' (newest last),
-  <=120 chars, naming the file or flag so it retrieves. Merge dupes. '## Always' holds
-  3; past 40 merge the weakest.
+  <=120 chars, naming the file or flag so it retrieves. Fold near-duplicates into the
+  existing entry. '## Always' holds 3.
 violation: "Appending 'refactored core.py and fixed the tests today' — a session narration already in the git log"
 correct: "- eval fails unless CLAW_NO_PLAN_GATE is unset — the gate tests assert it is on"

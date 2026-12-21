@@ -47,10 +47,17 @@ DEFAULT_MAX_AGE_DAYS = 60
 # was 67 minutes and the longest limit-compaction gap 2.4 minutes, so 30 sits
 # well clear of both.
 IDLE_GAP_S = 30 * 60
-# Recent hard-limit samples kept per model. The point used is their minimum,
-# so a one-off low value (a session run with a small CLAUDE_CODE_AUTO_COMPACT_
-# WINDOW) ages out after this many later compactions instead of sticking.
+# Recent hard-limit samples kept per model.
 MAX_SAMPLES = 5
+# The point used is the median of the newest this-many samples. A median, not a
+# minimum, because the point has to move BOTH ways: the user raises their
+# auto-compact window (`/autocompact 1M`) or a release moves the default (2.1.334
+# put native-1M models on a 400K window), and a minimum would sit on the old low
+# value for MAX_SAMPLES compactions while warning far too early. One outlier — a
+# session run with a small CLAUDE_CODE_AUTO_COMPACT_WINDOW, or under
+# CLAUDE_CODE_DISABLE_1M_CONTEXT — can't move a median of three; a real change
+# takes over after two compactions.
+RECENT_SAMPLES = 3
 
 _BOUNDARY = b"compact_boundary"
 _ASSISTANT = b'"type":"assistant"'
@@ -83,14 +90,18 @@ def load_cache(path: "Path | None" = None) -> dict:
 
 
 def learned_hard_point(model: "str | None", path: "Path | None" = None) -> "int | None":
-    """Lowest recent hard-limit compaction size seen for *model*, or None."""
+    """Where *model*'s sessions have recently hard-limit compacted, or None.
+
+    The median of the newest RECENT_SAMPLES samples (the lower middle of an
+    even count, erring early by one compaction's overshoot at most)."""
     if not model:
         return None
     entry = load_cache(path)["models"].get(model)
     if not isinstance(entry, dict):
         return None
     samples = [s for s in entry.get("samples", []) if isinstance(s, int) and s > 0]
-    return min(samples) if samples else None
+    recent = sorted(samples[-RECENT_SAMPLES:])
+    return recent[(len(recent) - 1) // 2] if recent else None
 
 
 def _parse_ts(value) -> "float | None":

@@ -248,7 +248,8 @@ def render_advice(advice: "Advice | None") -> str:
             f"This session is running {advice.tier_label}, and the opening task reads "
             f"like deep-reasoning work (signals: {why}). Judge for yourself against the "
             "actual request. If it genuinely is that involved, mention once and briefly "
-            "that a higher tier may suit it better and how to switch (/model). If the "
+            "that more reasoning may suit it better: a higher effort (/effort high) or "
+            "a higher tier (/model). If the "
             "task is really routine, say nothing at all — do not raise it later in the "
             "session either."
         )
@@ -256,8 +257,8 @@ def render_advice(advice: "Advice | None") -> str:
         body = (
             f"This session is running {advice.tier_label}, and the opening task reads "
             f"like routine work (signals: {why}). Judge for yourself against the actual "
-            "request. If it truly is this simple, you may note once that a cheaper tier "
-            "would do and how to switch (/model). If there is any real depth to it — "
+            "request. If it truly is this simple, you may note once that a lower effort "
+            "(/effort low) or a cheaper tier (/model) would do. If there is any real depth to it — "
             "subtle logic, an unclear cause, wide blast radius — say nothing, and "
             "prefer staying where they are. Never raise it later in the session."
         )

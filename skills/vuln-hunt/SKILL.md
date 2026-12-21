@@ -9,6 +9,7 @@ description: >
   remain. Use when the user wants to hunt for CVEs, do vulnerability research or a bug
   bounty on a third-party or cloned repo, or find variants of a past CVE. Not for
   auditing your own app before deploy; that is /clawness:security-audit.
+argument-hint: "[path, module or CVE id]"
 ---
 
 # Vulnerability hunt (third-party code)

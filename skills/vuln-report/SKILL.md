@@ -8,6 +8,7 @@ description: >
   was verified. Saves a draft locally and never submits anything. Use when the user asks
   to write up, draft or report a vulnerability, CVE, security advisory, bug bounty
   submission or security finding, or to summarise an audit's results.
+argument-hint: "[ledger id or finding]"
 ---
 
 # Vulnerability report

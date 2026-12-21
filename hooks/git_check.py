@@ -84,8 +84,8 @@ def _git_in_tree(cwd_path: Path, max_depth: int = 4, max_dirs: int = 600) -> boo
 
 NOTE = (
     "[Clawness] This project is not under version control (no git repository "
-    "found). The plan gate blocks unplanned edits, but recovering from a bad "
-    "edit relies on git. Early in this session, briefly tell the user and ask "
+    "found). The plan gate asks before unplanned edits, but recovering from a "
+    "bad edit relies on git. Early in this session, briefly tell the user and ask "
     "whether they'd like to initialize git for this project. Only run `git init` "
     "(and offer an initial commit — `git init` alone protects nothing until "
     "there's a commit) if the user agrees; never initialize version control "

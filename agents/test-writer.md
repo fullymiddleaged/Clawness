@@ -6,7 +6,7 @@ description: >
   Covers happy paths, edge cases, error cases, and boundary conditions.
 effort: medium
 maxTurns: 20
-tools: Read, Grep, Glob, Bash, Write
+tools: Read, Grep, Glob, Bash, Write, Edit
 ---
 
 You are a senior QA engineer who writes tests that catch real bugs.

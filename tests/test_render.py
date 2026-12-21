@@ -202,7 +202,7 @@ def test_abbreviated_mandatory_replaces_the_full_text_with_an_id_list():
     assert "# MANDATORY (2)" in full
     assert "Commit offsets after processing" in full
 
-    assert "MANDATORY (in context above, still binding): MAND-001, MAND-002" in short
+    assert "MANDATORY (shown in full earlier this session, still in force): MAND-001, MAND-002" in short
     assert "# MANDATORY (2)" not in short
     # The rule stays binding but its text is gone — that's the whole saving.
     assert short.count("Commit offsets after processing") < full.count(
@@ -221,7 +221,7 @@ def test_abbreviation_is_off_unless_asked_for():
         _RULE_YML.format(n=99).replace("id: GEN-KAFKA-99", "id: MAND-001"), encoding="utf-8"
     )
     block = Clawness(rules, top_k=1).retrieve("kafka consumer rebalance")
-    assert "in context above, still binding" not in block
+    assert "shown in full earlier this session, still in force" not in block
 
 
 def test_retrieve_before_build_index_raises_rather_than_returning_an_empty_block():

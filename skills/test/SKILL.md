@@ -4,6 +4,7 @@ description: >
   Generate comprehensive tests for a file or module. Reads existing
   test patterns and matches the project's style. Covers happy paths,
   edge cases, error conditions, and boundary values.
+argument-hint: "[file or function]"
 ---
 
 # Test Generation
